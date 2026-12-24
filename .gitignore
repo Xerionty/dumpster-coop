@@ -1,0 +1,21 @@
+# Private or game-derived: never commit
+/local/
+/lab/
+*.dll
+*.log
+
+# Build output
+bin/
+obj/
+/release/
+*.zip
+
+# Editors and OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Python
+__pycache__/

@@ -1,0 +1,20 @@
+name: Idea
+description: Something that would make playing together better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This mod is about playing the game **together**. Ideas for the game itself are for its makers.
+        Already on the list: the same townspeople and traffic for everyone, more than one visible passenger, the quest card in your own language, Linux and Steam Deck.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: When do you miss it?
+      description: What were you doing together, and what do you do now instead?
+    validations: { required: true }

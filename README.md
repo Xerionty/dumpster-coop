@@ -1,0 +1,52 @@
+# Dumpster Co-op
+
+Play [Dumpster Diving Simulator](https://store.steampowered.com/app/3875750/Dumpster_Diving_Simulator/) with up to 4 players. Share one world: dig, sell, drive and run your junk empire together, over Steam, without port forwarding.
+
+**[Download the newest version](https://github.com/Xerionty/dumpster-coop/releases/latest)** (take `DumpsterCoop-x.y.z.zip`, not the source code)
+
+> **First public version.** It is tested with up to four copies of the game on one PC, but only a few people have played it over the internet. **Make a backup of your save first.**
+
+## What you share
+
+- One wallet, all possessions, quests and reputation
+- Dumpsters, bags, boxes and heavy things: hand them over, load the truck together
+- Vehicles: one drives, friends ride along and are visible in the seat
+- Jobs, the phone marketplace, storage auctions, the flea market stall and streaming
+- Sleeping: the night passes when everyone is in bed or agrees with F7
+
+## Install (every player)
+
+1. Close the game. Unpack the whole zip, run `install.bat`.
+2. Host: load your world, press **F8**, choose *Open my world to friends*, then *Invite friends*.
+3. Friends: start the game and accept the invite.
+
+Everyone needs the same version of the game (1.2.8) and of the mod. Only the host's game is saved. Your saves are in `%USERPROFILE%\AppData\LocalLow\Big Play Pera\DDS\Saves_AS`: copy the slot files to another folder as a backup. `uninstall.bat` removes the mod; your saves stay.
+
+## Updates
+
+When there is a newer version, the main menu says so. Click **Update now**, restart the game, done. The mod checks the download before it replaces anything.
+
+For this it asks GitHub at the start of the game for the newest version number. It sends nothing about you or your game. To turn it off, set `Check = false` in `BepInEx/config/hypervize.dumpstercoop.cfg`.
+
+## Good to know
+
+- Town characters and traffic are not the same for everyone yet
+- With more than two people in one car you see only one passenger
+- The quest card shows in the host's language
+- After a game update co-op switches itself off until there is a new version of the mod. The game itself keeps working
+- Windows. Linux and Steam Deck are not supported yet
+- Unofficial fan project, not made or supported by the makers of the game. No game files are included
+
+## Found a bug, or an idea?
+
+[Open an issue](https://github.com/Xerionty/dumpster-coop/issues/new/choose). The form asks what we need to find it. Please do not send the makers of the game bug reports about co-op.
+
+## Credits
+
+**Made by HyperVize**, AI-assisted. Free to use, change and share, as long as you credit HyperVize ([MIT licence](LICENSE)). Uses BepInEx and HarmonyX, see [THIRD-PARTY.txt](installer/THIRD-PARTY.txt).
+
+## Build
+
+`dotnet build src/DumpsterCoop -c Release -p:GameManaged=<game>/DDS_Data/Managed -p:BepInExCore=<BepInEx>/core`
+
+Tests without the game: `dotnet run --project tests/Net.Tests -c Release`. Tests with real copies of the game: `tools/lab`.

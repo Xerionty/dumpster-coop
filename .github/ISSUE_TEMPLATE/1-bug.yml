@@ -1,0 +1,94 @@
+name: Something goes wrong
+description: Something is different for your friend, disappears, counts twice, crashes or does not work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! Please check first that **everyone** has the newest mod version and the same game version, and that the problem is not already [reported](https://github.com/Xerionty/dumpster-coop/issues?q=is%3Aissue).
+        Does it also happen without the mod? Then it is a bug of the game itself: please tell the makers of the game.
+  - type: input
+    id: mod
+    attributes:
+      label: Mod version
+      description: At the top of the F8 window.
+      placeholder: 1.0.0
+    validations: { required: true }
+  - type: input
+    id: game
+    attributes:
+      label: Game version
+      placeholder: 1.2.8
+    validations: { required: true }
+  - type: dropdown
+    id: part
+    attributes:
+      label: What is it about?
+      options:
+        - Installing or updating
+        - Inviting, joining or losing the connection
+        - Money, cards or the bank
+        - Dumpsters, bags, boxes or items
+        - Cars, trucks or riding along
+        - Quests, jobs or office work
+        - Phone marketplace, auction or flea market
+        - Streaming
+        - Shops, counters, workbench or storage
+        - Sleeping or the clock
+        - Saving or loading
+        - Slow or stuttering
+        - Something else
+    validations: { required: true }
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who sees the problem?
+      options: [Only the host, Only a guest, Everyone, Not sure]
+    validations: { required: true }
+  - type: dropdown
+    id: players
+    attributes:
+      label: How many players?
+      options: ["Alone (not in co-op)", "2", "3", "4"]
+    validations: { required: true }
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: My friend sold a bag at the scrapyard. He got the money, but the bag was still in my truck.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      description: Say for every step whether the host or the guest did it. "It happened once, no idea how" is fine too.
+      placeholder: |
+        1. Host opens the world, guest joins
+        2. Guest picks up a bag
+        3. Host drives away
+    validations: { required: true }
+  - type: dropdown
+    id: again
+    attributes:
+      label: How often?
+      options: [Every time, Sometimes, Once]
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log files
+      description: |
+        Drag in `BepInEx/LogOutput.log` from the game folder (Steam: right-click the game, Manage, Browse local files). Best from the host **and** the guest, before you start the game again: the file is replaced at every start.
+        **Everyone can read what you put here.** The file can contain your Windows name and Steam name, so look through it first.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot, video or other mods
+      description: Do you use other mods? Please name them.
+  - type: checkboxes
+    id: sure
+    attributes:
+      label: Checked
+      options:
+        - label: Everyone has the same version of the mod and of the game.
+          required: true

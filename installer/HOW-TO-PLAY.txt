@@ -1,0 +1,27 @@
+DUMPSTER CO-OP
+
+Everyone needs: the game on Steam, the same game version, and this same mod version.
+
+INSTALL
+1. Close the game.
+2. Unpack the whole zip somewhere, for example on your desktop.
+3. Double-click install.bat.
+UPDATE: click "Update now" in the main menu when there is a newer version, then restart the game.
+Or do the same steps with the new zip. Everyone needs the same version.
+
+PLAY
+- Host: load your world, press F8, choose "Open my world to friends", then "Invite friends".
+- Friends: start the game and accept the Steam invite.
+- Money, dumpsters, bags, items and vehicles are shared. Only the host's game is saved.
+
+BEFORE YOU START
+Back up your saves. They are in:
+  %USERPROFILE%\AppData\LocalLow\Big Play Pera\DDS\Saves_AS
+
+REMOVE
+Double-click uninstall.bat. Your saves stay.
+
+PROBLEMS OR IDEAS
+https://github.com/Xerionty/dumpster-coop/issues
+
+Made by HyperVize. The mod loader BepInEx is included unchanged; see THIRD-PARTY.txt.

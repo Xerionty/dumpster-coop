@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Download the newest version
+    url: https://github.com/Xerionty/dumpster-coop/releases/latest
+    about: Many problems are solved by giving everyone the newest version.
+  - name: How to install and play
+    url: https://github.com/Xerionty/dumpster-coop#readme
+    about: Installing, inviting friends, making a backup and the known limits.
