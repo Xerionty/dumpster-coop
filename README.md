@@ -2,6 +2,8 @@
 
 Play [Dumpster Diving Simulator](https://store.steampowered.com/app/3875750/Dumpster_Diving_Simulator/) with up to 4 players. Share one world: dig, sell, drive and run your junk empire together, over Steam, without port forwarding.
 
+![Two players at a dumpster](docs/screenshots/1-together-at-the-dumpster.jpg)
+
 **[Download the newest version](https://github.com/Xerionty/dumpster-coop/releases/latest)** (take `DumpsterCoop-x.y.z.zip`, not the source code)
 
 > **First public version.** It is tested with up to four copies of the game on one PC, but only a few people have played it over the internet. **Make a backup of your save first.**
@@ -13,6 +15,13 @@ Play [Dumpster Diving Simulator](https://store.steampowered.com/app/3875750/Dump
 - Vehicles: one drives, friends ride along and are visible in the seat
 - Jobs, the phone marketplace, storage auctions, the flea market stall and streaming
 - Sleeping: the night passes when everyone is in bed or agrees with F7
+
+| | |
+|---|---|
+| ![Riding together](docs/screenshots/2-riding-together.jpg) | ![One shared wallet](docs/screenshots/3-one-shared-wallet.jpg) |
+| Drive and ride along | One wallet for everyone |
+
+![Sleeping together](docs/screenshots/4-sleeping-together.jpg)
 
 ## Install (every player)
 
