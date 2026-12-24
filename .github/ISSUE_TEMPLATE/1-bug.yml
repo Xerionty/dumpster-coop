@@ -25,6 +25,7 @@ body:
     attributes:
       label: What is it about?
       options:
+        - Something else
         - Installing or updating
         - Inviting, joining or losing the connection
         - Money, cards or the bank
@@ -37,19 +38,18 @@ body:
         - Sleeping or the clock
         - Saving or loading
         - Slow or stuttering
-        - Something else
     validations: { required: true }
   - type: dropdown
     id: who
     attributes:
       label: Who sees the problem?
-      options: [Only the host, Only a guest, Everyone, Not sure]
+      options: [Not sure, Only the host, Only a guest, Everyone]
     validations: { required: true }
   - type: dropdown
     id: players
     attributes:
       label: How many players?
-      options: ["Alone (not in co-op)", "2", "3", "4"]
+      options: ["2", "3", "4", "Alone (not in co-op)"]
     validations: { required: true }
   - type: textarea
     id: happened
@@ -71,7 +71,7 @@ body:
     id: again
     attributes:
       label: How often?
-      options: [Every time, Sometimes, Once]
+      options: [Once, Sometimes, Every time]
     validations: { required: true }
   - type: textarea
     id: logs
