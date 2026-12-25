@@ -140,7 +140,10 @@ namespace DumpsterCoop.Game
                 case "rest": if (a[1] == "bed") SleepScreen.Sleep(7.5f); if (a[1] == "agree") driver.Sync.Rest.Agree(); if (a[1] == "tire") DDS.Progression.PlayerNeeds.AddFatigue(F(a[2])); return driver.Sync.Rest.Dump();
                 case "where": { Vector3 p = driver.Sync.Objects.Find(a[1]).transform.position; return p.x.ToString("0.0000", CultureInfo.InvariantCulture) + " " + p.y.ToString("0.0000", CultureInfo.InvariantCulture) + " " + p.z.ToString("0.0000", CultureInfo.InvariantCulture); }
                 case "seats": return driver.Sync.Seats.Dump();
+                case "crew": driver.Sync.Seats.Pretend(a[1], int.Parse(a[2])); return "";
                 case "town": return Town.Dump();
+                case "lang": if (a.Length > 1) Loc.SetLanguage(a[1]); return Loc.Language;
+                case "words": { string t = a[1] == "f" ? Loc.F("BÖLÜM {0}", 7) + "  (3 / 5)" : Loc.T(string.Join(" ", a.Skip(2)).Trim()); return t + "\n" + Words.Pack(t).Replace('\u0001', '<').Replace('\u0002', '>').Replace('\u0003', '|'); }
                 case "bump": return driver.Sync.Town.Bump(F(a[1]));
                 case "cam": {
                     // cam <vehicle> right up forward: a camera next to a vehicle that looks at it. "cam off" ends it.
@@ -366,6 +369,7 @@ namespace DumpsterCoop.Game
                 }
                 case "qcard": {
                     if (a[1] == "show") DDS.Progression.QuestHud.Get().ShowQuest("LAB", "Test quest", new[] { "one", "two" });
+                    if (a[1] == "real") { DDS.Progression.QuestHud.Get().ShowQuest(Loc.F("BÖLÜM {0}", 2), "Kantarın Yolu".L(), new[] { "Tezgah artık senin işin. Pazar Salı ve Cuma günleri kurulur.".L(), Loc.F("Büfeden atıştırmalık al  {0}/{1}", 1, 2), "Kantar artık düzenli kazanç kapın.".L() + "  ($40 / $300)" }); DDS.Progression.QuestHud.Get().SetStepText(1, Loc.F("Büfeden atıştırmalık al  {0}/{1}", 2, 2)); }
                     if (a[1] == "done") DDS.Progression.QuestHud.Get().SetStepDone(1, true);
                     if (a[1] == "text") DDS.Progression.QuestHud.Get().SetStepText(0, "one (1 / 2)");
                     if (a[1] == "clear") DDS.Progression.QuestHud.Get().Clear();

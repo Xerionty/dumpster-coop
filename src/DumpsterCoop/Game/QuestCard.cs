@@ -5,13 +5,13 @@ using HarmonyLib;
 
 namespace DumpsterCoop.Game
 {
-    /// <summary>Guests see the host's quest card. The texts come from the host, so also in the host's language.</summary>
+    /// <summary>Guests see the host's quest card. The host says which texts, each player reads them in their own language.</summary>
     internal static class QuestCard
     {
         private enum What : byte { Show, Done, Text, Complete, Clear }
 
-        private static string chapter, title;           // Host: what the card shows now, for players who join later.
-        private static readonly List<string> steps = new List<string>();
+        private static string chapter, title, sentChapter, sentTitle;           // Host: what the card shows now, for players who join later.
+        private static readonly List<string> steps = new List<string>(), sent = new List<string>(); // As shown here, and as others get them.
         private static readonly List<bool> done = new List<bool>();
         internal static string Shown { get; private set; } = ""; // For the tests.
 
@@ -33,7 +33,7 @@ namespace DumpsterCoop.Game
         internal static void SendTo(int id)
         {
             if (chapter == null) return;
-            Send(What.Show, 0, false, chapter, title, steps, id);
+            Send(What.Show, 0, false, sentChapter, sentTitle, sent, id);
             for (int i = 0; i < done.Count; i++) if (done[i]) Send(What.Done, i, true, "", "", null, id);
         }
 
@@ -45,7 +45,8 @@ namespace DumpsterCoop.Game
             string a = r.ReadString(), b = r.ReadString();
             int n = r.ReadInt32();
             var list = new List<string>();
-            for (int i = 0; i < n && i < 50; i++) list.Add(r.ReadString());
+            for (int i = 0; i < n && i < 50; i++) list.Add(Words.Unpack(r.ReadString()));
+            a = Words.Unpack(a); b = Words.Unpack(b);
             QuestHud hud = QuestHud.Get();
             if (hud == null) return;
             switch (what)
@@ -58,7 +59,7 @@ namespace DumpsterCoop.Game
             }
         }
 
-        internal static void Reset() { chapter = title = null; steps.Clear(); done.Clear(); Shown = ""; }
+        internal static void Reset() { chapter = title = null; steps.Clear(); sent.Clear(); done.Clear(); Shown = ""; }
 
         /// <summary>A guest's own copy of the quests would fight over the same card.</summary>
         private static bool Mine() => !WorldSync.IsGuest || WorldSync.Applying;
@@ -75,7 +76,8 @@ namespace DumpsterCoop.Game
                 QuestCard.steps.Clear(); QuestCard.steps.AddRange(steps);
                 done.Clear(); foreach (string _ in steps) done.Add(false);
                 Note();
-                Send(What.Show, 0, false, chapterLabel, title, steps);
+                sentChapter = Words.Pack(chapterLabel); sentTitle = Words.Pack(title); sent.Clear(); foreach (string x in steps) sent.Add(Words.Pack(x));
+                Send(What.Show, 0, false, sentChapter, sentTitle, sent);
                 return true;
             }
         }
@@ -97,7 +99,7 @@ namespace DumpsterCoop.Game
             private static bool Prefix(int index, string text)
             {
                 if (!Mine()) return false;
-                if (index >= 0 && index < steps.Count && steps[index] != text) { steps[index] = text; Note(); Send(What.Text, index, false, text, "", null); }
+                if (index >= 0 && index < steps.Count && steps[index] != text) { steps[index] = text; Note(); string t = Words.Pack(text); if (index < sent.Count) sent[index] = t; Send(What.Text, index, false, t, "", null); }
                 return true;
             }
         }
@@ -108,7 +110,7 @@ namespace DumpsterCoop.Game
             private static bool Prefix(string message)
             {
                 if (!Mine()) return false;
-                Send(What.Complete, 0, false, message, "", null);
+                Send(What.Complete, 0, false, Words.Pack(message), "", null);
                 Reset();
                 return true;
             }

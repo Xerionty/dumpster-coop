@@ -83,6 +83,15 @@ namespace DumpsterCoop.Game
             return JsonUtility.ToJson(s);
         }
 
+        /// <summary>What the customer says goes out as the game's own key, so that everyone reads it in their own language.</summary>
+        private string ToSend(Person p)
+        {
+            Info i = Read(p);
+            string said = i.line;
+            i.line = Words.PackKept(said);
+            try { return JsonUtility.ToJson(i); } finally { i.line = said; }
+        }
+
         private Info Read(Person p)
         {
             MarketCustomer c = p.C;
@@ -131,7 +140,7 @@ namespace DumpsterCoop.Game
                     sync.Session.SendGame((byte)Kind.Stall, w => { w.Write((byte)Op.Gone); w.Write(id); });
                     continue;
                 }
-                string json = JsonUtility.ToJson(Read(p));
+                string json = ToSend(p);
                 if (json != p.Sent) { p.Sent = json; SendInfo(json, -1); }
             }
             if (people.Count > 0) SendPlaces(-1);
@@ -162,7 +171,7 @@ namespace DumpsterCoop.Game
         {
             if (S == null) return;
             SendState(StateJson(), id);
-            foreach (Person p in people.Values) if (p.C != null) SendInfo(JsonUtility.ToJson(Read(p)), id);
+            foreach (Person p in people.Values) if (p.C != null) SendInfo(ToSend(p), id);
         }
 
         internal void PlayerLeft(int id)
@@ -292,7 +301,7 @@ namespace DumpsterCoop.Game
                 switch (op)
                 {
                     case Op.State: ApplyState(JsonUtility.FromJson<PlayerStallSave>(r.ReadString())); break;
-                    case Op.Info: ApplyInfo(JsonUtility.FromJson<Info>(r.ReadString())); break;
+                    case Op.Info: { var i = JsonUtility.FromJson<Info>(r.ReadString()); i.line = Words.Unpack(i.line); ApplyInfo(i); break; }
                     case Op.Places:
                         for (int n = r.ReadInt32(); n > 0; n--)
                         {

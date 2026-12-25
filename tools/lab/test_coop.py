@@ -298,6 +298,19 @@ def t_card():
     f = lambda w: cmd(w, "qcard info"); cmd(H, "qcard show"); s = same("guest sees the host's quest card", f); cmd(H, "qcard done"); cmd(H, "qcard text"); time.sleep(1); s = same("steps and texts follow", f); check("one (1 / 2)" in s and "False True" in s, "with the right values", s)
     cmd(G, "qcard clear"); time.sleep(0.5); same("a guest's own quests leave it alone", f); join(); s = same("also after rejoining", f); check("one (1 / 2)" in s, "still there", s); cmd(H, "qcard clear"); time.sleep(1); same("and it goes away", f)
 
+def t_words():
+    """Each player reads the host's texts in their own language."""
+    f = lambda w: cmd(w, "qcard info"); lang = lambda w, l: cmd(w, "lang " + l); own = [cmd(w, "lang").strip() for w in (H, G)]
+    try:
+        lang(H, "de"); lang(G, "de"); cmd(H, "qcard real"); german = same("the same card in the same language", f)
+        lang(H, "en"); cmd(H, "qcard clear"); time.sleep(0.5); cmd(H, "qcard real"); time.sleep(1.5); english = f(H)
+        check(english != german and "2/2" in english and "$40 / $300" in english, "the host reads English", english)
+        check(f(G) == german, "the guest reads the same card in German", (f(G), german))
+        lang(G, "en"); join(); same("back to one language, after joining again", f)
+    finally:
+        for w, l in zip((H, G), own): lang(w, l)
+        cmd(H, "qcard clear")
+
 def t_quests():
     a = int(cmd(H, "quest labA 1")); b = int(cmd(G, "quest labB 1")); time.sleep(4); same("quest counters of both players are kept", lambda w: cmd(w, "quest labA 0") + cmd(w, "quest labB 0"))
     check(cmd(H, "quest labB 0").strip() == str(b) and cmd(G, "quest labA 0").strip() == str(a), "none was lost", (cmd(H, "quest labB 0"), cmd(G, "quest labA 0")))
@@ -376,7 +389,7 @@ def t_four():
     cmd("guest3", "tote new"); time.sleep(1.5); check("renderers" in cmd("guest2", "held"), "guests see what another guest holds", cmd("guest2", "held")); cmd("guest3", "tote drop"); time.sleep(1)
     for w in every: cmd(w, "drop")
     time.sleep(3); agree("all put down", objects)
-    car = "ATV" if "ATV" in cmd(H, "cars") else cmd(H, "cars").split(" driver")[0]; cmd("guest2", "drive " + car); wait("guest2 drives, the others see it", lambda: all("driver 3" in cmd(w, "cars") or "driver 2" in cmd(w, "cars") for w in every), 10); cmd("guest3", "drive " + car); cmd(H, "drive " + car); time.sleep(1.5); check(all("riding nothing" not in cmd(w, "ride") for w in ("guest3", H)), "two passengers at once"); [cmd(w, "unride") for w in ("guest3", H)]; time.sleep(0.5); cmd("guest2", "exit"); time.sleep(2); agree("same vehicle condition", lambda w: cmd(w, "conditions"))
+    car = "ATV" if "ATV" in cmd(H, "cars") else cmd(H, "cars").split(" driver")[0]; cmd("guest2", "drive " + car); wait("guest2 drives, the others see it", lambda: all("driver 3" in cmd(w, "cars") or "driver 2" in cmd(w, "cars") for w in every), 10); cmd("guest3", "drive " + car); cmd(H, "drive " + car); time.sleep(1.5); check(all("riding nothing" not in cmd(w, "ride") for w in ("guest3", H)), "two passengers at once"); t = next((l for l in cmd(G, "seats").split("\n") if "driver" in l), ""); check(t.count(" passenger") == 2 and "outside" not in t, "the fourth player sees all three in the car", t); [cmd(w, "unride") for w in ("guest3", H)]; time.sleep(0.5); cmd("guest2", "exit"); time.sleep(2); agree("same vehicle condition", lambda w: cmd(w, "conditions"))
     cmd(H, "job newday"); time.sleep(3); m = sum(money(H)); r = cmd("guest3", "job start 1").strip(); time.sleep(4); s = agree("one guest takes a job, all four have it", lambda w: cmd(w, "job info")); check(r == "started" and "1 active 0+ 0+" in s, "with its loads", (r, s))
     for i, w in enumerate((G, "guest2")): cmd(w, "job use 1 %d" % i)
     time.sleep(2); [cmd(H, "job use 1 %d" % i) for i in (0, 1)]; time.sleep(1.5); s = agree("loaded and delivered for all four", lambda w: cmd(w, "job info")); pay = int(cmd("guest2", "job finish 1")); time.sleep(3); k = agree("same wallet after payment", money); check(pay > 0 and sum(k) in (m + pay, m + pay - RENT), "paid exactly once", (m, pay, k))
@@ -910,7 +923,7 @@ def t_town2():
     n = len(town(H)["car"]); check(all(flat((c[1], c[3]), place(H)) < 430 for c in town(H)["car"].values()) and 10 <= n <= 36, "a guest leaves: the host is back to its own traffic", n)
     cmd(H, "clock 14"); time.sleep(1); join(); to_town(4, 6); same_town("joining again, in the evening")
 
-ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_condition, t_card, t_quests, t_leave, t_town, t_town2]
+ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_condition, t_card, t_quests, t_leave, t_town, t_town2, t_words]
 EXTRA = {"lobby": t_lobby, "four2": t_four2, "lag": t_lag, "lag2": t_lag2, "lag3": t_lag3, "lag4": t_lag4, "lag5": t_lag5, "lag6": t_lag6, "lag7": t_lag7, "lag8": t_lag8, "lag9": t_lag9, "lag10": t_lag10, "lag11": t_lag11, "lag12": t_lag12, "lag13": t_lag13, "lag14": t_lag14, "lag15": t_lag15, "lag16": t_lag16, "lag17": t_lag17, "lag18": t_lag18, "four": t_four}  # Only when named. lobby needs Steam, which then shows Spacewar and counts playtime.
 if __name__ == "__main__":
     pick = sys.argv[1:]

@@ -40,8 +40,6 @@ For this it asks GitHub at the start of the game for the newest version number. 
 
 ## Good to know
 
-- With more than two people in one car you see only one passenger
-- The quest card shows in the host's language
 - After a game update co-op switches itself off until there is a new version of the mod. The game itself keeps working
 - Windows. Linux and Steam Deck are not supported yet
 - Unofficial fan project, not made or supported by the makers of the game. No game files are included
