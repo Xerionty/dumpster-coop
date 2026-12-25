@@ -41,6 +41,7 @@ For this it asks GitHub at the start of the game for the newest version number. 
 ## Good to know
 
 - After a game update co-op switches itself off until there is a new version of the mod. The game itself keeps working
+- A truck or van has room for three in view. A fourth friend rides along, but is not shown
 - Windows. Linux and Steam Deck are not supported yet
 - Unofficial fan project, not made or supported by the makers of the game. No game files are included
 
