@@ -19,7 +19,7 @@ namespace DumpsterCoop.Net
 
     public static class Wire
     {
-        public const int Protocol = 15;
+        public const int Protocol = 16;
         public const int MaxWorldBytes = 128 * 1024 * 1024;
 
         private static byte[] Build(Msg m, Action<BinaryWriter> body)

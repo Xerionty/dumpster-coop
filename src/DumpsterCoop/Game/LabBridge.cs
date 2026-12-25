@@ -140,6 +140,8 @@ namespace DumpsterCoop.Game
                 case "rest": if (a[1] == "bed") SleepScreen.Sleep(7.5f); if (a[1] == "agree") driver.Sync.Rest.Agree(); if (a[1] == "tire") DDS.Progression.PlayerNeeds.AddFatigue(F(a[2])); return driver.Sync.Rest.Dump();
                 case "where": { Vector3 p = driver.Sync.Objects.Find(a[1]).transform.position; return p.x.ToString("0.0000", CultureInfo.InvariantCulture) + " " + p.y.ToString("0.0000", CultureInfo.InvariantCulture) + " " + p.z.ToString("0.0000", CultureInfo.InvariantCulture); }
                 case "seats": return driver.Sync.Seats.Dump();
+                case "town": return Town.Dump();
+                case "bump": return driver.Sync.Town.Bump(F(a[1]));
                 case "cam": {
                     // cam <vehicle> right up forward: a camera next to a vehicle that looks at it. "cam off" ends it.
                     if (labCamera != null) UnityEngine.Object.Destroy(labCamera);

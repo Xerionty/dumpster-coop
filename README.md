@@ -13,6 +13,7 @@ Play [Dumpster Diving Simulator](https://store.steampowered.com/app/3875750/Dump
 - One wallet, all possessions, quests and reputation
 - Dumpsters, bags, boxes and heavy things: hand them over, load the truck together
 - Vehicles: one drives, friends ride along and are visible in the seat
+- The town itself: the same people, traffic and traffic lights
 - Jobs, the phone marketplace, storage auctions, the flea market stall and streaming
 - Sleeping: the night passes when everyone is in bed or agrees with F7
 
@@ -39,7 +40,6 @@ For this it asks GitHub at the start of the game for the newest version number. 
 
 ## Good to know
 
-- Town characters and traffic are not the same for everyone yet
 - With more than two people in one car you see only one passenger
 - The quest card shows in the host's language
 - After a game update co-op switches itself off until there is a new version of the mod. The game itself keeps working

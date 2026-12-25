@@ -15,7 +15,7 @@ namespace DumpsterCoop.Game
         Can, Section,
         ObjState, ObjMove, ObjGone,
         Vehicle,
-        Weigh, Carried, Pockets, Condition, Quest, Fuel, Job, Market, Auction, Stall, Neighbours, Door, Channel, Seat, Rest
+        Weigh, Carried, Pockets, Condition, Quest, Fuel, Job, Market, Auction, Stall, Neighbours, Door, Channel, Seat, Rest, Town
     }
 
     /// <summary>Everything the players share besides seeing each other. One instance per session.</summary>
@@ -46,6 +46,7 @@ namespace DumpsterCoop.Game
         internal readonly Seats Seats;
         internal readonly Rest Rest;
         internal readonly Counters Counters;
+        internal readonly Town Town;
         private float nextClock;
         private bool started;
 
@@ -75,6 +76,7 @@ namespace DumpsterCoop.Game
             Seats = new Seats(this);
             Rest = new Rest(this);
             Counters = new Counters(this);
+            Town = new Town(this);
             s.GameMessage += OnMessage;
             s.PlayerReady += OnReady;
             s.PlayerLeft += OnLeft;
@@ -123,6 +125,7 @@ namespace DumpsterCoop.Game
             Riding.Tick();
             Seats.Tick();
             Rest.Tick();
+            Town.Tick();
             Sections.Tick();
             if (IsHost && Time.unscaledTime >= nextClock)
             {
@@ -163,6 +166,7 @@ namespace DumpsterCoop.Game
             Stall.SendTo(id);
             Weighing.SendTo(id);
             QuestCard.SendTo(id);
+            Town.SendTo(id);
         }
 
         private void OnLeft(int id)
@@ -210,6 +214,7 @@ namespace DumpsterCoop.Game
                     case Kind.Door: Doors.OnMessage(from, r); break;
                     case Kind.Channel: Channel.OnMessage(from, r); break;
                     case Kind.Rest: Applying = false; Rest.OnMessage(from, r); break;
+                    case Kind.Town: Town.OnMessage(from, r); break;
                     case Kind.Seat: Seats.OnMessage(from, r); break;
                     case Kind.Auction: Auction.OnMessage(from, r); break;
                     case Kind.Job: OfficeJobs.OnMessage(from, r); break;

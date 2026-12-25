@@ -254,6 +254,12 @@ namespace DumpsterCoop.Net
             foreach (var g in guests.Values) if (g.Ready && g.Id == id) net.Send(g.Link, Wire.Game(kind, body), true);
         }
 
+        /// <summary>Host: for news that is replaced ten times a second. May get lost or arrive out of order.</summary>
+        public void SendFast(int id, byte kind, Action<BinaryWriter> body)
+        {
+            foreach (var g in guests.Values) if (g.Ready && g.Id == id) net.Send(g.Link, Wire.Game(kind, body), false);
+        }
+
         public IEnumerable<int> ReadyGuests()
         {
             foreach (var g in guests.Values) if (g.Ready) yield return g.Id;

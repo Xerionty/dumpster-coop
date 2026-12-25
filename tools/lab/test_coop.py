@@ -333,17 +333,26 @@ def t_lag14(): t_lag(("shops",))
 def t_lag15(): t_lag(("tables",))
 def t_lag16(): t_lag(("sleep",))
 def t_lag17(): t_lag(("merging",))
+def t_lag18(): t_lag(("town",))
 
-def t_four():
-    """Host and three guests."""
-    # In a new world: with the flea market stall still open, customers buy the bags of this test.
-    more = ["guest2", "guest3"]; every = [H, G] + more; used.extend(more)
+def four_players():
+    """Two more guests. Four copies take 16 GB: never at the cost of what else runs on the owner's PC."""
+    more = ["guest2", "guest3"]; every = [H, G] + more
+    free = int(runner()["freeMemory"].split()[0]); need = 4500 * sum("running" not in runner()[w] for w in more) + 1500
+    if free < need: raise AssertionError("not enough free memory for four copies: %d MB, %d needed" % (free, need))
+    used.extend(more)
     for w in more:
         if "running" not in runner()[w]: job("start " + w)
     for w in more: wait(w + " started", lambda: status(w, 3)["scene"], 150); wait(w + " at the main menu", lambda: status(w)["scene"] == "MainMenu", 60)
     for w in more: cmd(w, "join %d %s" % (PORT, w))
     for w in more: wait(w + " in the world", lambda: "Playing" in status(w, 30)["session"] and in_game(w, 30), 150)
     wait("everyone sees everyone", lambda: all(status(w)["avatars"] == "3" for w in every), 30); print("    fps", [status(w)["fps"] for w in every], runner().get("freeMemory"))
+    return more, every
+
+def t_four():
+    """Host and three guests."""
+    # In a new world: with the flea market stall still open, customers buy the bags of this test.
+    more, every = four_players()
     def agree(what, get, timeout=12):
         end = time.time() + timeout
         while True:
@@ -821,8 +830,88 @@ def errors():
         bad = [l[:300] for l in t.split("\n") if "DOTWEEN" not in l and not l.startswith("  at ") and re.search(r"Exception|\[Error|could not (create|apply)|Yükleme adımı başarısız", l)]
         check(not bad, w + " log has no errors", "\n".join(dict.fromkeys(bad)))
 
-ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_condition, t_card, t_quests, t_leave]
-EXTRA = {"lobby": t_lobby, "lag": t_lag, "lag2": t_lag2, "lag3": t_lag3, "lag4": t_lag4, "lag5": t_lag5, "lag6": t_lag6, "lag7": t_lag7, "lag8": t_lag8, "lag9": t_lag9, "lag10": t_lag10, "lag11": t_lag11, "lag12": t_lag12, "lag13": t_lag13, "lag14": t_lag14, "lag15": t_lag15, "lag16": t_lag16, "lag17": t_lag17, "four": t_four}  # Only when named. lobby needs Steam, which then shows Spacewar and counts playtime.
+def town(w):
+    """Cars, people and traffic lights: {kind: {number: (life, x, y, z, speed or movement, looks)}}"""
+    d = {"car": {}, "ped": {}, "light": {}}
+    for l in cmd(w, "town").splitlines():
+        a = l.split()
+        if a[0] in ("car", "ped"): d[a[0]][int(a[1])] = (int(a[2]), float(a[3]), float(a[4]), float(a[5]), float(a[6]) if a[0] == "car" else a[6], a[7])
+        elif a[0] == "light": d["light"][a[1]] = a[2:4]
+    return d
+
+def flat(a, b): return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+def place(w): p = [float(x) for x in status(w)["pos"].split()[:3]]; return p[0], p[2], p[1]
+def around(d, p, r): return [k for k, x in d.items() if flat((x[1], x[3]), p) < r]
+
+def same_town(what, late=0.45):
+    """Same cars and people, with the same looks, about where the host has them. They move, so being a moment behind is fine."""
+    for n in range(4):
+        h, g = town(H), town(G); bad = []
+        me = place(G)
+        for k, reach, slack in (("car", 400, 1.2), ("ped", 170, 0.6)):
+            if set(around(h[k], me, reach)) - set(g[k]): bad.append("missing for the guest: %s %s" % (k, set(around(h[k], me, reach)) - set(g[k])))
+            if set(g[k]) - set(h[k]): bad.append("only for the guest: %s %s" % (k, set(g[k]) - set(h[k])))
+            for i in set(h[k]) & set(g[k]):
+                a, b = h[k][i], g[k][i]
+                if a[-1] != b[-1]: bad.append("%s %d looks different: %s %s" % (k, i, a[-1], b[-1]))
+                d, ok = flat((a[1], a[3]), (b[1], b[3])), slack + late * (a[4] if k == "car" else 3.9)
+                if d > ok or abs(a[2] - b[2]) > 1: bad.append("%s %d is %.1f m apart, %.1f allowed" % (k, i, d, ok))
+        if not bad: break
+        time.sleep(0.7)  # Something appeared or was pushed at this very moment.
+    check(not bad, what + ": %d cars and %d people" % (len(g["car"]), len(g["ped"])), bad[:6]); return h, g
+
+def to_town(people=10, cars=15):
+    hour = float(status(H)["clock"].split()[1])
+    if people > 5 and not 8.5 < hour < 17: cmd(H, "clock %.1f" % ((10 - hour) % 24)); time.sleep(2)  # At night and in the rain the game has fewer people.
+    for i, w in enumerate((H, G)): cmd(w, "tp %d 1 %d 0 0" % (-139 + i, 167))
+    wait("people in the street", lambda: len(town(G)["ped"]) >= people and len(town(G)["car"]) >= cars, 60)
+
+def t_four2():
+    """Four players and one town."""
+    more, every = four_players()
+    # Four players in four places, then together.
+    spots = {H: (-139, 167), G: (-540, 140), "guest2": (-83, -400), "guest3": (-137, 167)}; [cmd(w, "tp %d 12 %d 0 0" % p) for w, p in spots.items()]; time.sleep(25)
+    h = town(H)["car"]; check(all(len(around(h, spots[w], 330)) >= 6 for w in every), "traffic around all four", {w: len(around(h, spots[w], 330)) for w in every})
+    for w in every[1:]:
+        for n in range(4):
+            a, b = town(H), town(w); bad = [(k, i) for k in ("car", "ped") for i in b[k] if i not in a[k] or a[k][i][-1] != b[k][i][-1] or flat(a[k][i][1:4:2], b[k][i][1:4:2]) > 9]
+            if not bad: break
+            time.sleep(0.7)
+        check(not bad and len(b["car"]) >= 6, "the town of " + w + " is the host's: %d cars, %d people" % (len(b["car"]), len(b["ped"])), bad[:5])
+    fps = {w: float(status(w)["fps"]) for w in every}; check(min(fps.values()) > 40, "still smooth", fps)
+    for w in more: job("stop " + w)
+
+def t_town():
+    to_town(); h, g = same_town("same town for both"); time.sleep(2); same_town("and a while later")
+    both = set(h["ped"]) & set(g["ped"]); check(sum(h["ped"][i][4] == g["ped"][i][4] for i in both) >= 0.75 * len(both), "people do the same", [(h["ped"][i][4], g["ped"][i][4]) for i in both if h["ped"][i][4] != g["ped"][i][4]])
+    until6("same traffic lights", lambda: town(H)["light"] == town(G)["light"])
+    # No jumps on the guest's screen.
+    jumps, last, t0 = [], town(G), time.time()
+    for n in range(25):
+        time.sleep(0.12); now = town(G); t1 = time.time()
+        for k, fast in (("car", 22), ("ped", 4.5)):
+            for i in set(now[k]) & set(last[k]):
+                a, b = last[k][i], now[k][i]
+                if a[0] == b[0] and flat((a[1], a[3]), (b[1], b[3])) > fast * (t1 - t0) + 1.5: jumps.append((k, i, round(flat((a[1], a[3]), (b[1], b[3])), 1), round(t1 - t0, 2)))
+        last, t0 = now, t1
+    check(not jumps, "cars and people move without jumps for the guest", jumps[:5])
+    # Drive into one.
+    n = cmd(G, "bump 9000").split(); time.sleep(0.9); a = town(H)["car"].get(int(n[0])); same_town("a guest hits a car: it is pushed for both")
+    check(a and a[4] == 0 and str(a[0]) == n[1], "and the host's car was really hit", (n, a))
+
+def t_town2():
+    to_town(); far = (-540, 140); cmd(G, "tp %d 1 %d 0 0" % far); wait("traffic around the guest too", lambda: len(around(town(H)["car"], far, 330)) >= 8, 60); time.sleep(3)
+    h, g = same_town("friends far apart: the guest sees what the host runs there")
+    check(len(around(h["car"], place(H), 330)) >= 12 and len(around(h["ped"], place(H), 180)) >= 7, "and the host still has a town too", (len(around(h["car"], place(H), 330)), len(around(h["ped"], place(H), 180))))
+    fps = [float(status(w)["fps"]) for w in (H, G)]; check(min(fps) > 45, "and it runs smoothly", fps)
+    cmd(G, "tp -138 1 167 0 0"); time.sleep(4); same_town("together again")
+    cmd(G, "tp %d 1 %d 0 0" % far); wait("traffic there again", lambda: len(around(town(H)["car"], far, 330)) >= 5, 60)
+    cmd(G, "leave"); wait("the guest is gone", lambda: status(H)["avatars"] == "0", 30); time.sleep(3)
+    n = len(town(H)["car"]); check(all(flat((c[1], c[3]), place(H)) < 430 for c in town(H)["car"].values()) and 10 <= n <= 36, "a guest leaves: the host is back to its own traffic", n)
+    cmd(H, "clock 14"); time.sleep(1); join(); to_town(4, 6); same_town("joining again, in the evening")
+
+ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_condition, t_card, t_quests, t_leave, t_town, t_town2]
+EXTRA = {"lobby": t_lobby, "four2": t_four2, "lag": t_lag, "lag2": t_lag2, "lag3": t_lag3, "lag4": t_lag4, "lag5": t_lag5, "lag6": t_lag6, "lag7": t_lag7, "lag8": t_lag8, "lag9": t_lag9, "lag10": t_lag10, "lag11": t_lag11, "lag12": t_lag12, "lag13": t_lag13, "lag14": t_lag14, "lag15": t_lag15, "lag16": t_lag16, "lag17": t_lag17, "lag18": t_lag18, "four": t_four}  # Only when named. lobby needs Steam, which then shows Spacewar and counts playtime.
 if __name__ == "__main__":
     pick = sys.argv[1:]
     if "lobby" in pick: open(os.path.join(LAB, H, "coop-lab.steam"), "w").close()

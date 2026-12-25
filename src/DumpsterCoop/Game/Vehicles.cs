@@ -22,6 +22,7 @@ namespace DumpsterCoop.Game
             public Vector3 Pos; public Quaternion Rot;   // Last state, sent or received.
             public bool Frozen, WasKinematic, Touched;
             public string Condition;       // Last state of paint, parts, tyres, fuel and damage, sent or received.
+            public Vector3 Speed; public float Heard; // How fast someone else drives it.
             public bool Drifted;           // Someone else drove it, so this PC's own idea of the condition is worthless.
         }
 
@@ -198,6 +199,9 @@ namespace DumpsterCoop.Game
             if (!cars.TryGetValue(id, out Car c)) { FindCars(); if (!cars.TryGetValue(id, out c)) return; }
             if (c.Body == null || c.V.IsOccupied) return;
             if (sync.IsHost && driver != -1) driver = from;
+            float dt = Time.unscaledTime - c.Heard;
+            c.Speed = driver == -1 || dt > 1f ? Vector3.zero : dt < 0.005f ? c.Speed : Vector3.Lerp(c.Speed, Vector3.ClampMagnitude((p - c.Pos) / dt, 60f), 0.4f);
+            c.Heard = Time.unscaledTime;
             c.Mover = from;
             c.Driver = driver; c.Pos = p; c.Rot = q; c.Touched = true;
             if (!c.Frozen)
@@ -229,6 +233,14 @@ namespace DumpsterCoop.Game
         }
 
         internal bool HasDriver(DDS.Vehicles.VehicleEnterExit v) { foreach (Car c in cars.Values) if (c.V == v) return c.Driver != -1; return false; }
+
+        /// <summary>Vehicles that another player is driving, with their speed.</summary>
+        internal IEnumerable<KeyValuePair<VehicleEnterExit, Vector3>> DrivenElsewhere()
+        {
+            foreach (Car c in cars.Values) if (c.V != null && c.Driver != -1 && c.Driver != sync.Me) yield return new KeyValuePair<VehicleEnterExit, Vector3>(c.V, Time.unscaledTime - c.Heard < 1f ? c.Speed : Vector3.zero);
+        }
+
+        internal IEnumerable<VehicleEnterExit> NotDrivenElsewhere() { foreach (Car c in cars.Values) if (c.V != null && (c.Driver == -1 || c.Driver == sync.Me)) yield return c.V; }
 
         internal bool PlaceOf(int driver, out Vector3 at)
         {
