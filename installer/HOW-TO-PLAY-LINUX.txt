@@ -1,7 +1,8 @@
-DUMPSTER CO-OP - not supported yet, for Linux and Steam Deck
+DUMPSTER CO-OP - for Linux and Steam Deck, to try out
 
 The game runs through Proton. This installer was tested on a pretend Steam folder;
-co-op itself has not been tried on Linux yet. Please report how it goes.
+co-op itself has not been tried on Linux yet. Please tell how it goes:
+https://github.com/Xerionty/dumpster-coop/issues
 
 Everyone needs: the game on Steam, the same game version, and this same mod version.
 Linux and Windows players use the same mod.
@@ -11,7 +12,8 @@ INSTALL
 2. Unpack the whole archive somewhere.
 3. Open a terminal in that folder and run:  ./install.sh
    It finds the game, adds the mod and sets the launch option that Proton needs.
-UPDATE: the same steps with the new archive. Everyone must update.
+UPDATE: the same steps with the new archive. "Update now" in the main menu should work
+too, but has not been tried on Linux. Everyone needs the same version.
 
 If it could not set the launch option, do it yourself:
 Steam > right-click the game > Properties > General > Launch options:
