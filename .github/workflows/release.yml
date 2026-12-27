@@ -1,0 +1,48 @@
+# Tests every change. When a new version arrives on main, this also publishes the release.
+#
+# The mod itself is not compiled here: that needs files of the game, and those are not in this repository.
+# mod/DumpsterCoop.dll is the build that was tested with the game. This checks that it is the version the source says,
+# packs it with the installer and the mod loader, tests both installers with it, and publishes that zip.
+name: Test and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # For the release. Pull requests from others only get to read.
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      LOADER: https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.6/BepInEx_win_x64_5.4.23.6.zip
+    steps:
+      - name: Get the source
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Test the network code
+        run: dotnet run --project tests/Net.Tests -c Release
+      - name: Check the build and pack it
+        run: |
+          version=$(python3 tools/check_build.py mod/DumpsterCoop.dll)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          curl -fsSL -o /tmp/loader.zip "$LOADER"
+          python3 tools/build_release.py mod/DumpsterCoop.dll /tmp/loader.zip /tmp/out
+      - name: Test the installer for Windows
+        run: python3 tests/test_installer.py "/tmp/out/DumpsterCoop-$VERSION.zip" pwsh
+      - name: Test the installer for Linux
+        run: python3 tests/test_installer_linux.py "/tmp/out/DumpsterCoop-$VERSION-linux.tar.gz"
+      - name: Publish, if this version is new
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then echo "v$VERSION is already published"; exit 0; fi
+          gh release create "v$VERSION" "/tmp/out/DumpsterCoop-$VERSION.zip" --title "Dumpster Co-op $VERSION" --notes-file mod/RELEASE-NOTES.md --latest

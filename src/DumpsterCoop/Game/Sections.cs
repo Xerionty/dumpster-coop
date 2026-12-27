@@ -272,6 +272,13 @@ namespace DumpsterCoop.Game
         [HarmonyPatch(typeof(GorevKayit), nameof(GorevKayit.Ekle))]
         private static class CounterPatch { private static void Prefix(string k) => Counters.Add(k); }
 
+        /// <summary>
+        /// The game counts income for the quests from the bank statement. A friend's line on it was already counted on their
+        /// own PC, and that count is shared. Counting it here again would finish quests twice as fast.
+        /// </summary>
+        [HarmonyPatch(typeof(GorevYoneticisi), "DefterKaydi")]
+        private static class IncomePatch { private static bool Prefix() => !WorldSync.Applying; }
+
         /// <summary>Entries whose bits are places, for example of furniture.</summary>
         private static readonly HashSet<string> Places = new HashSet<string>();
         [HarmonyPatch(typeof(GorevKayit), nameof(GorevKayit.BitYaz))]

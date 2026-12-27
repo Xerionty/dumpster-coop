@@ -14,7 +14,7 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, zipfile
 
 APP = "3875750"
 EXE = "DDS.exe"
-KNOWN_GAME = "98e6ef95c474d029bc6f9682c790e994981aae40531d8f8bcfe3ae429cacaf3b"  # Assembly-CSharp.dll of 1.2.8
+KNOWN_GAME = "a433be2746b05374b50154a3125401069612bd4b67ac9363df046d2ab90e9e77"  # Assembly-CSharp.dll of 1.3.0
 LOADER_SHA = "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755"  # BepInEx_win_x64_5.4.23.6.zip
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOADER = os.path.join(HERE, "BepInEx_win_x64_5.4.23.6.zip")
@@ -256,7 +256,7 @@ def install(game, dest, roots, yes):
     managed = os.path.join(game, "DDS_Data", "Managed", "Assembly-CSharp.dll")
     if not os.path.isfile(managed): fail("The game is not complete. In Steam: Properties > Installed files > Verify integrity.")
     if sha(managed) != KNOWN_GAME:
-        warn("This mod version was made for game version 1.2.8, and yours is different.")
+        warn("This mod version was made for game version 1.3.0, and yours is different.")
         warn("It will be installed, but co-op stays off until there is a matching mod version.")
     if os.path.isfile(os.path.join(game, "BepInEx", "core", "BepInEx.dll")): say("A mod loader is already installed. Using it.")
     else:

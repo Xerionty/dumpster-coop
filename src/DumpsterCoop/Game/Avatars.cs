@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Reflection;
 using DDS.FirstPerson;
+using DDS.Vehicles;
 using DumpsterCoop.Net;
 using HarmonyLib;
 using UnityEngine;
@@ -26,6 +28,42 @@ namespace DumpsterCoop.Game
         private readonly Dictionary<int, Avatar> all = new Dictionary<int, Avatar>();
         private readonly List<int> gone = new List<int>();
         private bool warned;
+        private static readonly Dictionary<Renderer, Material[]> clothes = new Dictionary<Renderer, Material[]>();
+
+        [HarmonyPatch(typeof(PlayerBody), "GolgeMalzemesi")]
+        private static class ClothesPatch
+        {
+            private static void Prefix(PlayerBody __instance)
+            {
+                foreach (var gone in new List<Renderer>(clothes.Keys)) if (gone == null) clothes.Remove(gone);
+                foreach (var m in __instance.GetComponentsInChildren<SkinnedMeshRenderer>(true)) clothes[m] = m.sharedMaterials;
+            }
+        }
+
+        /// <summary>Friends leave footprints and tyre tracks in the snow too. The game only looks at this player and the townspeople.</summary>
+        [HarmonyPatch(typeof(KarIzleri), "Yayalar")]
+        private static class TracksPatch
+        {
+            private static readonly MethodInfo Foot = AccessTools.Method(typeof(KarIzleri), "Ayak"), Wheel = AccessTools.Method(typeof(KarIzleri), "Teker");
+            private static readonly Dictionary<VehicleEnterExit, WheelCollider[]> wheels = new Dictionary<VehicleEnterExit, WheelCollider[]>();
+            private static void Postfix(KarIzleri __instance)
+            {
+                Driver d = Driver.Instance;
+                if (d == null || d.Sync == null || !d.Sync.Live) return;
+                foreach (var kv in d.Avatars.all)
+                    if (kv.Value.Root != null && kv.Value.Anim.gameObject.activeSelf) Foot.Invoke(__instance, new object[] { -10 - kv.Key, kv.Value.Root.transform.position + Vector3.up * 0.02f, 1f });
+                foreach (var car in d.Sync.Vehicles.DrivenElsewhere())
+                {
+                    if (!wheels.TryGetValue(car.Key, out WheelCollider[] w)) wheels[car.Key] = w = (car.Key.BodyTransform != null ? car.Key.BodyTransform : car.Key.transform).GetComponentsInChildren<WheelCollider>();
+                    foreach (WheelCollider x in w)
+                    {
+                        if (x == null) continue;
+                        x.GetWorldPose(out Vector3 at, out _);
+                        Wheel.Invoke(__instance, new object[] { -100 - x.GetInstanceID() % 100000, at - Vector3.up * (x.radius - 0.02f), 0.22f });
+                    }
+                }
+            }
+        }
 
         internal int Count => all.Count;
 
@@ -112,6 +150,15 @@ namespace DumpsterCoop.Game
             return string.Join("\n", l);
         }
 
+        internal Transform AnyBody() { foreach (Avatar a in all.Values) return a.Root.transform; return null; }
+
+        internal string DumpClothes()
+        {
+            var l = new List<string>();
+            foreach (Avatar a in all.Values) foreach (var m in a.Anim.GetComponentsInChildren<SkinnedMeshRenderer>(true)) foreach (Material x in m.sharedMaterials) l.Add(m.name + " " + (x == null ? "none" : x.name + " " + x.shader.name));
+            return string.Join("\n", l);
+        }
+
         internal string DumpHeld()
         {
             var l = new List<string>();
@@ -158,6 +205,10 @@ namespace DumpsterCoop.Game
             foreach (var c in body.GetComponentsInChildren<AudioSource>(true)) Object.DestroyImmediate(c);
             foreach (var c in body.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(c);
             foreach (var t in body.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 0;
+            // Since 1.3.0 this body only throws a shadow, with a material that shows nothing else. Friends wear the real clothes.
+            var worn = source.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var copied = body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < worn.Length && i < copied.Length; i++) if (clothes.TryGetValue(worn[i], out Material[] m)) copied[i].sharedMaterials = m;
             int meshes = 0;
             foreach (var m in body.GetComponentsInChildren<Renderer>(true)) { m.shadowCastingMode = ShadowCastingMode.On; meshes++; }
 

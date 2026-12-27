@@ -2,6 +2,7 @@
 /local/
 /lab/
 *.dll
+!/mod/DumpsterCoop.dll
 *.log
 
 # Build output

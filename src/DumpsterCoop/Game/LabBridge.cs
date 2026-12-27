@@ -149,7 +149,7 @@ namespace DumpsterCoop.Game
                     // cam <vehicle> right up forward: a camera next to a vehicle that looks at it. "cam off" ends it.
                     if (labCamera != null) UnityEngine.Object.Destroy(labCamera);
                     if (a[1] == "off") return "";
-                    Transform b = driver.Sync.Vehicles.Find(a[1]).BodyTransform;
+                    Transform b = a[1] == "friend" ? driver.Avatars.AnyBody() : driver.Sync.Vehicles.Find(a[1]).BodyTransform;
                     labCamera = new GameObject("LabCamera"); var c = labCamera.AddComponent<Camera>(); c.depth = 100f; c.fieldOfView = 40f; c.nearClipPlane = 0.05f;
                     labCamera.transform.SetParent(b, false); labCamera.transform.position = b.position + b.right * F(a[2]) + b.up * F(a[3]) + b.forward * F(a[4]); labCamera.transform.LookAt(b.position + b.up * 1.1f, b.up);
                     return "";
@@ -169,6 +169,7 @@ namespace DumpsterCoop.Game
                 case "names": { ProductLibrary.FindTemplate("x"); var map = (System.Collections.IDictionary)HarmonyLib.AccessTools.Field(typeof(ProductLibrary), "map").GetValue(null); return string.Join("\n", map.Keys.Cast<string>().OrderBy(x => x, StringComparer.Ordinal).Take(80)); }
                 case "lift": { var c = driver.Sync.Objects.Find(a[1]); c.transform.position += Vector3.up * F(a[2]); driver.Sync.Objects.KeepMoved(); return c.name; }
                 case "nudge": { var c = driver.Sync.Objects.Find(a[1]); c.transform.position += new Vector3(F(a[2]), 0f, 0f); return c.name; }
+                case "totestock": ToteSystem.AddStock(int.Parse(a[1])); return ToteSystem.Stock.ToString();
                 case "bagstock": HarmonyLib.Traverse.Create(BagSystem.Instance).Field("stock").SetValue(int.Parse(a[1])); return BagSystem.Instance.Stock.ToString();
                 case "bag": { var b = BagSystem.Instance.SpawnBagForRestore(int.Parse(a[1]), Ahead(), Quaternion.identity); b.TryAdd("Lab", 5); b.TryAdd("Lab two", 6); return b.name; }
                 case "take": return Nearest<IInteractable>(a[1]);
@@ -195,6 +196,31 @@ namespace DumpsterCoop.Game
                     if (a[1] == "drop") ToteHold.Instance.DropInFront();
                     ToteData t = ToteSystem.Current;
                     return "holding " + ToteHold.IsHolding + " items " + (t == null ? -1 : t.items.Count) + " value " + (t == null ? 0 : t.Total);
+                }
+                case "sort": {
+                    var scr = UnityEngine.Object.FindFirstObjectByType<KapDuzenleEkrani>(); var t = HarmonyLib.Traverse.Create(scr);
+                    object A() => t.Field("secili").GetValue(); object B() => t.Field("karsi").GetValue();
+                    int Count(object k) => k == null ? -1 : (int)HarmonyLib.AccessTools.Method(typeof(KapDuzenleEkrani), "Adet").Invoke(null, new[] { k });
+                    void All(object x, object y) => HarmonyLib.AccessTools.Method(typeof(KapDuzenleEkrani), "TopluTasi").Invoke(scr, new[] { x, y, (object)-1 });
+                    if (a[1] == "open") t.Method("Ac").GetValue();
+                    if (a[1] == "out") All(A(), B());
+                    if (a[1] == "in") All(B(), A());
+                    if (a[1] == "next") t.Method("SagDegistir", 1).GetValue();
+                    if (a[1] == "new") t.Method("BosKutuAc").GetValue();
+                    if (a[1] == "close") t.Method("Kapat").GetValue();
+                    return "open " + KapDuzenleEkrani.IsOpen + " hand " + Count(A()) + " other " + Count(B()) + " of " + t.Field("kaplar").GetValue<System.Collections.IList>().Count + " stock " + ToteSystem.Stock + " says " + t.Field("uyariMetni").GetValue() + "\n" + driver.Sync.Sorting.Dump();
+                }
+                case "clothes": return driver.Avatars.DumpClothes();
+                case "snow": { TimeOfDay d = TimeOfDay.Instance; string days = ""; for (int i = 0; i < 12; i++) days += HavaDurumu.KarGunu(d.Day + i) ? "1" : "0"; return "lies " + N(HavaDurumu.KarBirikim) + " now " + HavaDurumu.Simdi + " days " + days; }
+                case "gift": {
+                    // Puts a present in the dumpster this player is digging in, and opens it.
+                    var scr = UnityEngine.Object.FindFirstObjectByType<PileDigScreen>(); var stage = HarmonyLib.Traverse.Create(scr).Field("stage").GetValue<PileDigStage>();
+                    if (a[1] == "put") {
+                        GarbageItem g = YeniGanimetSet.Find("Açılmamış Hediye").item;
+                        PileDigStage.Piece p = stage.SpawnFree(g.gameObject, (stage.InteriorMin + stage.InteriorMax) * 0.5f, new Vector2(0.01f, 10f), g); p.exposure = 1f;
+                        scr.StartCoroutine((System.Collections.IEnumerator)HarmonyLib.AccessTools.Method(typeof(PileDigScreen), "HediyeAc").Invoke(scr, new object[] { p }));
+                    }
+                    return "digging " + PileDigScreen.IsOpen + " busy " + (HarmonyLib.Traverse.Create(scr).Field("insp").GetValue() != null);
                 }
                 case "scale": {
                     var w = UnityEngine.Object.FindFirstObjectByType<WeighStation>(FindObjectsInactive.Include);
@@ -447,6 +473,19 @@ namespace DumpsterCoop.Game
                 case "depot": { Vector3 p = depot.transform.TransformPoint(depot.yuvalar[0].yerel); return N(p.x) + " " + N(p.y + 0.3f) + " " + N(p.z); }
                 case "part": { var k = PcParcaKatalog.Get().parcalar[int.Parse(a[2])]; PcDurum.Tak(k, 90, 80); return k.ad; }
                 case "parts": return string.Join(" ", Enumerable.Range(0, PcDurum.TurSayisi).Select(i => GorevKayit.Al("pc_" + i) + ":" + GorevKayit.Al("pcs_" + i)));
+                case "carsale": {
+                    // The electronics store of 1.3.0 also buys from a car that stands in front of the window.
+                    var e = UnityEngine.Object.FindFirstObjectByType<ElektronikAlimNoktasi>();
+                    if (a[2] == "at") return N(e.isaretMerkezi.x) + " " + N(e.isaretMerkezi.y) + " " + N(e.isaretMerkezi.z);
+                    if (a[2] == "sell") e.AractanSat();
+                    if (a[2] == "goods") {
+                        ProductLibrary.FindTemplate("x"); var m = (System.Collections.IDictionary)HarmonyLib.AccessTools.Field(typeof(ProductLibrary), "map").GetValue(null);
+                        var l = m.Keys.Cast<string>().OrderBy(x => x, StringComparer.Ordinal).Where(ElektronikAlimNoktasi.ElektronikMi).Take(3).ToList();
+                        var b = BagSystem.Instance.SpawnBagForRestore(1, new Vector3(F(a[3]), F(a[4]), F(a[5])), Quaternion.identity); int v = 40; foreach (string n in l) b.TryAdd(n, v += 10);
+                        return string.Join(",", l);
+                    }
+                    return "place " + ElektronikAlimEkrani.AracMerkezi.HasValue;
+                }
                 case "goods": {
                     // A bag with three things that the pawn shop buys, all with another value.
                     ProductLibrary.FindTemplate("x"); var map = (System.Collections.IDictionary)HarmonyLib.AccessTools.Field(typeof(ProductLibrary), "map").GetValue(null);

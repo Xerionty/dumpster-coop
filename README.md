@@ -30,7 +30,7 @@ Play [Dumpster Diving Simulator](https://store.steampowered.com/app/3875750/Dump
 2. Host: load your world, press **F8**, choose *Open my world to friends*, then *Invite friends*.
 3. Friends: start the game and accept the invite.
 
-Everyone needs the same version of the game (1.2.8) and of the mod. Only the host's game is saved. Your saves are in `%USERPROFILE%\AppData\LocalLow\Big Play Pera\DDS\Saves_AS`: copy the slot files to another folder as a backup. `uninstall.bat` removes the mod; your saves stay.
+Everyone needs the same version of the game (1.3.0) and of the mod. Only the host's game is saved. Your saves are in `%USERPROFILE%\AppData\LocalLow\Big Play Pera\DDS\Saves_AS`: copy the slot files to another folder as a backup. `uninstall.bat` removes the mod; your saves stay.
 
 ## Updates
 

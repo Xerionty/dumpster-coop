@@ -42,6 +42,7 @@ namespace DumpsterCoop.Game
             public string LastBody = "";
             public bool Hidden;
             public int Look;               // Spreads the content checks over time.
+            public float Born;             // When another player made it.
         }
 
         private readonly WorldSync sync;
@@ -492,12 +493,21 @@ namespace DumpsterCoop.Game
 
         // ---- changes from other players
 
-        internal bool CanTake(string key, int who) => byKey.TryGetValue(key, out Obj o) && o.C != null && (o.Holder == -1 || o.Holder == who) && !Merging.Has(o.C.gameObject);
+        internal bool CanTake(string key, int who) => byKey.TryGetValue(key, out Obj o) && o.C != null && (o.Holder == -1 || o.Holder == who) && !Merging.Has(o.C.gameObject) && !sync.Sorting.Taken(key, who);
+
+        internal void LookForTotes() { if (open) Scan(Type.Tote); }
+
+        /// <summary>Host: bags and boxes that the tidying has to leave alone.</summary>
+        internal IEnumerable<Component> InUseByOthers()
+        {
+            foreach (Obj o in byKey.Values)
+                if (o.C != null && o.Type != Type.Item && o.Type != Type.Pocket && (o.Holder > 0 || Time.unscaledTime - o.Born < 2f || sync.Sorting.Taken(o.Key, 0) || sync.Claims.Reserved("obj:" + o.Key))) yield return o.C;
+        }
 
         /// <summary>Host: a guest was just told that they may take this.</summary>
         internal bool Reserved(GameObject go)
         {
-            foreach (Obj o in byKey.Values) if (o.C != null && o.C.gameObject == go) return o.Holder > 0 || sync.Claims.Reserved("obj:" + o.Key);
+            foreach (Obj o in byKey.Values) if (o.C != null && o.C.gameObject == go) return o.Holder > 0 || sync.Claims.Reserved("obj:" + o.Key) || sync.Sorting.Taken(o.Key, 0);
             return false;
         }
 
@@ -522,6 +532,7 @@ namespace DumpsterCoop.Game
                 if (c == null) { Plugin.Out.LogWarning("could not create " + type + " " + key + ": " + s.body); return; }
                 if (o != null) Forget(o);
                 o = Register(key, type, c, owner);
+                o.Born = Time.unscaledTime;
             }
             else if (s.body != o.LastBody) ApplyBody(o, s.body);
             o.Holder = holder;

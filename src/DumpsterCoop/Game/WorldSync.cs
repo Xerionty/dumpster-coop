@@ -15,7 +15,7 @@ namespace DumpsterCoop.Game
         Can, Section,
         ObjState, ObjMove, ObjGone,
         Vehicle,
-        Weigh, Carried, Pockets, Condition, Quest, Fuel, Job, Market, Auction, Stall, Neighbours, Door, Channel, Seat, Rest, Town
+        Weigh, Carried, Pockets, Condition, Quest, Fuel, Job, Market, Auction, Stall, Neighbours, Door, Channel, Seat, Rest, Town, Sort
     }
 
     /// <summary>Everything the players share besides seeing each other. One instance per session.</summary>
@@ -39,6 +39,7 @@ namespace DumpsterCoop.Game
         internal readonly Market Market;
         internal readonly Auction Auction;
         internal readonly Containers Containers;
+        internal readonly Sorting Sorting;
         internal readonly Stall Stall;
         internal readonly Neighbours Neighbours;
         internal readonly Doors Doors;
@@ -59,6 +60,7 @@ namespace DumpsterCoop.Game
         {
             Session = s;
             Claims = new Claims(this);
+            Sorting = new Sorting(this);
             Money = new Money(this);
             Cans = new Cans(this);
             Sections = new Sections(this);
@@ -117,6 +119,7 @@ namespace DumpsterCoop.Game
             Vehicles.Tick();
             Market.Tick();
             Containers.Tick();
+            Sorting.Tick();
             Stall.Tick();
             Neighbours.Tick();
             Doors.Tick();
@@ -172,6 +175,7 @@ namespace DumpsterCoop.Game
         private void OnLeft(int id)
         {
             Claims.PlayerLeft(id);
+            Sorting.PlayerLeft(id);
             Money.PlayerLeft(id);
             Objects.PlayerLeft(id);
             Vehicles.PlayerLeft(id);
@@ -215,6 +219,7 @@ namespace DumpsterCoop.Game
                     case Kind.Channel: Channel.OnMessage(from, r); break;
                     case Kind.Rest: Applying = false; Rest.OnMessage(from, r); break;
                     case Kind.Town: Town.OnMessage(from, r); break;
+                    case Kind.Sort: Sorting.OnMessage(from, r); break;
                     case Kind.Seat: Seats.OnMessage(from, r); break;
                     case Kind.Auction: Auction.OnMessage(from, r); break;
                     case Kind.Job: OfficeJobs.OnMessage(from, r); break;
@@ -306,6 +311,7 @@ namespace DumpsterCoop.Game
             else sync.Session.SendGame((byte)Kind.Release, w => w.Write(key));
         }
 
+        internal bool Busy(string key, int who) => table.TakenFrom(key, who, Time.realtimeSinceStartupAsDouble);
         internal bool Reserved(string key) => table.TakenFrom(key, 0, Time.realtimeSinceStartupAsDouble);
         internal void OnRelease(int from, string key) => table.Release(key, from);
         internal void PlayerLeft(int id) => table.ReleaseAll(id);
