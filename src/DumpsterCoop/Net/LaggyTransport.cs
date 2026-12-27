@@ -21,6 +21,7 @@ namespace DumpsterCoop.Net
         public LaggyTransport(ITransport net, Func<double> secondsNow) { this.net = net; clock = secondsNow; }
 
         public void Send(int link, byte[] message, bool reliable) => Put(link, message, reliable);
+        public int Backlog(int link) => net.Backlog(link);
         public void Close(int link) => Put(link, null, true);
 
         private void Put(int link, byte[] data, bool reliable)

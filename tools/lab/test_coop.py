@@ -446,16 +446,26 @@ def t_pipe():
     cmd(H, "market unlock"); beside(); k = new_heavy(H); a = cmd(H, "market ad %s 4000" % k).strip(); check(len(a) == 32, "an ad", a); time.sleep(5)
     for w in (H, G): cmd(w, "pipe on")
     join(); time.sleep(5); print("    this world:", cmd(H, "pipe").strip())
-    # A picture whose first parts do not fit, while the last part does: the guest gets the end of it as if it were a message.
-    b = new_heavy(H); a2 = cmd(H, "market ad %s 4000" % b).strip(); cmd(G, "leave"); time.sleep(1); f, was = cmd(H, "photo %s 788" % a2).split(); print("    picture", f, "normally %d KB" % (int(was) / 1024))
+    # A message whose first parts do not fit, while the last part does: the guest gets the end of it as if it were a message.
     for w in (H, G): cmd(w, "pipe forget 300")
-    for w in (H, G): cmd(w, "photogone " + f) if w == G else None
-    mark(); try_join(); time.sleep(8); s = status(G); print("    as in 1.3.0:", s["session"], s["scene"], "|", cmd(H, "pipe").strip()); check("Playing" not in s["session"], "without the fix the guest is put out, as testers reported", s["session"]); print("    the guest reads:", cmd(G, "notice").strip())
+    mark(); try_join(); time.sleep(4); check("Playing" in status(G)["session"], "a quiet start"); cmd(H, "bigsend 788"); time.sleep(3); s = status(G); print("    as in 1.3.0:", s["session"], s["scene"], "|", cmd(H, "pipe").strip()); check("Playing" not in s["session"], "without the fix the guest is put out, as testers reported", s["session"]); print("    the guest reads:", cmd(G, "notice").strip())
     check("Co-op stopped" in cmd(G, "notice"), "and is told so in the main menu", cmd(G, "notice"))
     for w in (H, G): cmd(w, "pipe on")
-    cmd(G, "leave"); cmd(H, "photo %s 6000" % a2); cmd(G, "photogone " + f); mark(); join(); time.sleep(4); now = cmd(H, "pipe").strip(); print("    with the fix:", now); check("refused 0" not in now, "more than fits at once", now)
-    same("money while it is still busy", money, 60); wait("everything is sent", lambda: "waiting 0" in cmd(H, "pipe"), 90); check("Playing" in status(G)["session"], "the guest stays", status(G)["session"])
-    same("same objects", objects, 20); same("same ads", ads); same("the big picture arrived", lambda w: cmd(w, "market photo " + a2), 30); same("same shared data", lambda w: cmd(w, "sections"), 15)
+    join(); time.sleep(3); cmd(H, "bigsend 3000"); time.sleep(1); now = cmd(H, "pipe").strip(); print("    with the fix:", now); check("refused 0" not in now, "more than fits at once", now); same("money after it", money, 30); check("Playing" in status(G)["session"], "the guest stays", status(G)["session"])
+    # Pictures of ads that a new player does not have. They go in pieces, so other news does not wait for them.
+    b = new_heavy(H); a2 = cmd(H, "market ad %s 4000" % b).strip(); cmd(G, "leave"); time.sleep(1); f, was = cmd(H, "photo %s 6000" % a2).split(); f1 = ad(H, a)[1]["photoFile"]; print("    pictures of 6000 KB and %d KB" % (int(was) / 1024))
+    for x in (f, f1): cmd(G, "photogone " + x)
+    join(); worst = 0; seen = 0; end = time.time() + 90
+    while time.time() < end:
+        now = cmd(H, "pipe").strip(); busy = not now.endswith("photos 0"); seen += busy
+        if seen and not busy: break
+        cmd(H, "money 1"); want = money(H); t = time.time()
+        while money(G) != want and time.time() - t < 20: time.sleep(0.05)
+        worst = max(worst, time.time() - t); time.sleep(0.5)
+    print("    slowest news %.1f s |" % worst, now); check(seen > 3 and worst < 1.5, "other news keeps coming while the pictures are on their way", (seen, worst)); check(not busy, "and they are all sent", now)
+    for x in (a, a2): p = same("the picture arrived", lambda w: cmd(w, "market photo " + x), 15); check("True" in p, "and can be shown", p)
+    join(); same("same objects", objects, 20); same("same ads", ads); same("same shared data", lambda w: cmd(w, "sections"), 15)
+    c = cmd(G, "market ad %s 4000" % new_heavy(G)).strip(); same("a new ad by the guest", ads); p = same("its picture reaches the host in pieces", lambda w: cmd(w, "market photo " + c), 20); check("True" in p, "and can be shown", p); cmd(G, "market cancel " + c)
     for w in (H, G): cmd(w, "pipe off")
     # One part that goes wrong while telling a new player everything.
     for part in ("Vehicles", "Sorting"):

@@ -25,12 +25,15 @@ namespace DumpsterCoop.Net
         bool TryNext(out LinkEvent e);
         void Send(int link, byte[] message, bool reliable);
         void Close(int link);
+        /// <summary>Bytes for this player that have not arrived yet, as far as known.</summary>
+        int Backlog(int link);
     }
 
     /// <summary>Localhost transport for tests. Always reliable. Steam replaces it for real play.</summary>
     public sealed class TcpTransport : ITransport
     {
         public const int MaxMessage = 64 * 1024 * 1024;
+        public int Backlog(int link) => 0;
 
         private sealed class Conn
         {

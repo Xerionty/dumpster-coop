@@ -262,6 +262,14 @@ namespace DumpsterCoop.Net
             foreach (var g in guests.Values) if (g.Ready && g.Id == id) net.Send(g.Link, Wire.Game(kind, body), false);
         }
 
+        /// <summary>Bytes still on their way to a player. For a guest that is always the host.</summary>
+        public int Backlog(int id)
+        {
+            if (!IsHost) return net.Backlog(hostLink);
+            foreach (var g in guests.Values) if (g.Id == id) return net.Backlog(g.Link);
+            return 0;
+        }
+
         public IEnumerable<int> ReadyGuests()
         {
             foreach (var g in guests.Values) if (g.Ready) yield return g.Id;

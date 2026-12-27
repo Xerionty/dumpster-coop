@@ -100,7 +100,7 @@ static class Program
     {
         readonly Queue<LinkEvent> q; public Scripted(Queue<LinkEvent> q) { this.q = q; }
         public bool TryNext(out LinkEvent e) => q.TryDequeue(out e);
-        public void Send(int l, byte[] m, bool r) { } public void Close(int l) { } public void Dispose() { }
+        public void Send(int l, byte[] m, bool r) { } public void Close(int l) { } public int Backlog(int l) => 0; public void Dispose() { }
     }
     static void GameMessages()
     {
@@ -169,6 +169,19 @@ static class Program
         room = 2; o.Flush(); room = 99; o.Add(new byte[] { 10 });
         Check(o.Waiting == 0 && got.SequenceEqual(Enumerable.Range(0, 11).Select(i => (byte)i)), "everything arrives in order");
     }
+    static void PicturesInPieces()
+    {
+        var a = new byte[100000]; var b = new byte[PieceSender.Size]; new Random(5).NextBytes(a); new Random(6).NextBytes(b);
+        var s = new PieceSender(); var r = new PieceReceiver(); var got = new List<byte[]>(); int busy = 0, sent = 0;
+        s.Add(1, "a", a); s.Add(1, "b", b); s.Add(1, "a", a); s.Add(2, "b", b); Check(s.Waiting == 3, "the same picture waits once");
+        void Go() => s.Tick(id => busy, (id, p) => { sent++; Check(p.Data.Length <= PieceSender.Size, "small"); var w = r.Add(id, p, 1000000); if (w != null) got.Add(w); });
+        busy = PieceSender.Quiet + 1; Go(); Check(sent == 0, "waits while the line is busy");
+        busy = 0; for (int i = 0; i < 20; i++) Go();
+        Check(s.Waiting == 0 && got.Count == 3 && got.Any(x => x.SequenceEqual(a)) && got.Count(x => x.SequenceEqual(b)) == 2, "complete, for both players");
+        s.Add(1, "a", a); Go(); s.Forget(1); Check(s.Waiting == 0, "forgotten when the player leaves"); s.Add(1, "b", b); got.Clear(); Go(); Check(got.Count == 1, "a half one does not disturb the next");
+        Piece P(string n, int total, int at, int len) => new Piece { Name = n, Total = total, At = at, Data = new byte[len] };
+        Check(r.Add(9, P("x", 50, 10, 5), 100) == null && r.Add(9, P("x", 5, 0, 10), 100) == null && r.Add(9, P("x", 200, 0, 10), 100) == null && r.Add(9, P("x", -1, 0, 1), 100) == null && r.Add(9, P("x", 20, int.MaxValue, 10), 100) == null, "nonsense is dropped");
+    }
     static void ReadyFault()
     {
         var gw = new FakeWorld(); var h = Host(new FakeWorld(), out int p); h.PlayerReady += _ => throw new ArgumentNullException("odd world"); using var g = Join(gw, p); Enter(h, g, gw);
@@ -217,7 +230,7 @@ static class Program
     }
     static int Main()
     {
-        foreach (var t in new Action[] { JoinAndSee, ThreePlayersAndLeave, Refusals, WaitsUntilHostIsReady, GarbageIsDropped, OldPosesIgnored, GameMessages, WalletNeverLosesMoney, Locks, SplitMessages, FullPipe, ReadyFault, HostGone, TwoChangesAtOnce, SlowConnection })
+        foreach (var t in new Action[] { JoinAndSee, ThreePlayersAndLeave, Refusals, WaitsUntilHostIsReady, GarbageIsDropped, OldPosesIgnored, GameMessages, WalletNeverLosesMoney, Locks, SplitMessages, FullPipe, PicturesInPieces, ReadyFault, HostGone, TwoChangesAtOnce, SlowConnection })
         {
             int before = fails;
             try { t(); } catch (Exception e) { fails++; Console.WriteLine("    " + e); }

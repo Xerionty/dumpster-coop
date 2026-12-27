@@ -63,6 +63,12 @@ namespace DumpsterCoop.Net
             return false;
         }
 
+        public int Backlog(int link)
+        {
+            Pipe p = Of(link);
+            return (int)Math.Max(0, p.Held - (clock() - p.At) * PerSecond) + p.Out.Bytes;
+        }
+
         public void Close(int link) => net.Close(link);
         public void Dispose() => net.Dispose();
     }

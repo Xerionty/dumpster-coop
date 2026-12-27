@@ -111,7 +111,11 @@ namespace DumpsterCoop.Game
                 case "pipe": {
                     // pipe on | pipe forget KB (like 1.3.0, with so much taken by a bigger world) | pipe off, for the next session | pipe: what went through
                     if (a.Length > 1) { pipe = a[1]; load = a.Length > 2 ? F(a[2]) * 1024 : 0; return ""; }
-                    return narrow == null ? "off" : "refused " + narrow.Refused + " waiting " + narrow.Waiting + " total " + narrow.Total / 1024 + " KB biggest " + narrow.Biggest / 1024 + " KB kind " + narrow.BiggestKind;
+                    return narrow == null ? "off" : "refused " + narrow.Refused + " waiting " + narrow.Waiting + " total " + narrow.Total / 1024 + " KB biggest " + narrow.Biggest / 1024 + " KB kind " + narrow.BiggestKind + " photos " + driver.Sync?.Market.PhotosWaiting;
+                }
+                case "bigsend": {
+                    // bigsend KB: one message of that size, to see what happens if it does not fit at once.
+                    var fill = new byte[int.Parse(a[1]) * 1024]; driver.Session.SendGame((byte)Kind.Clock, w => { w.Write(TimeOfDay.Instance.Day); w.Write(TimeOfDay.Instance.CurrentHour); w.Write(fill); }); return "";
                 }
                 case "photo": {
                     // photo ad KB: makes the picture of this ad exactly that big
@@ -532,7 +536,7 @@ namespace DumpsterCoop.Game
                 case "antique": {
                     foreach (var c in Resources.FindObjectsOfTypeAll<CollectionItem>().OrderBy(x => x.name, StringComparer.Ordinal))
                     {
-                        string n = RuntimeHeavyItem.Anahtar(c.name); HeavyItem t = RuntimeHeavyItem.FindTemplate(n);
+                        string n = RuntimeHeavyItem.Anahtar(c.name); if (n.StartsWith("Auction", StringComparison.Ordinal)) continue; HeavyItem t = RuntimeHeavyItem.FindTemplate(n);
                         if (t == null || t.GetComponent<CollectionItem>() == null) continue;
                         GameObject go = UnityEngine.Object.Instantiate(t.gameObject, By<EkspertizMasasi>(1.6f), Quaternion.identity); go.SetActive(true); RuntimeHeavyItem.Mark(go, n);
                         return "made " + n;
