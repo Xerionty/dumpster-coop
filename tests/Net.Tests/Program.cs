@@ -160,6 +160,22 @@ static class Program
             Check(got != null && got.SequenceEqual(m), "size " + n + " in " + parts + " parts");
         }
     }
+    static void FullPipe()
+    {
+        int room = 3; var got = new List<byte>();
+        var o = new Outbox(p => { if (room == 0) return SendResult.Full; room--; got.Add(p[0]); return SendResult.Sent; });
+        for (byte i = 0; i < 10; i++) o.Add(new[] { i });
+        Check(got.Count == 3 && o.Waiting == 7, "a full pipe keeps the rest");
+        room = 2; o.Flush(); room = 99; o.Add(new byte[] { 10 });
+        Check(o.Waiting == 0 && got.SequenceEqual(Enumerable.Range(0, 11).Select(i => (byte)i)), "everything arrives in order");
+    }
+    static void ReadyFault()
+    {
+        var gw = new FakeWorld(); var h = Host(new FakeWorld(), out int p); h.PlayerReady += _ => throw new ArgumentNullException("odd world"); using var g = Join(gw, p); Enter(h, g, gw);
+        Pump(() => false, h, g);
+        Check(g.Phase == Phase.Playing && h.Phase == Phase.Playing, "an error while telling a new player everything does not put them out");
+        h.Dispose();
+    }
     static void HostGone()
     {
         var gw = new FakeWorld(); var h = Host(new FakeWorld(), out int p); using var g = Join(gw, p); Enter(h, g, gw); h.Dispose();
@@ -201,7 +217,7 @@ static class Program
     }
     static int Main()
     {
-        foreach (var t in new Action[] { JoinAndSee, ThreePlayersAndLeave, Refusals, WaitsUntilHostIsReady, GarbageIsDropped, OldPosesIgnored, GameMessages, WalletNeverLosesMoney, Locks, SplitMessages, HostGone, TwoChangesAtOnce, SlowConnection })
+        foreach (var t in new Action[] { JoinAndSee, ThreePlayersAndLeave, Refusals, WaitsUntilHostIsReady, GarbageIsDropped, OldPosesIgnored, GameMessages, WalletNeverLosesMoney, Locks, SplitMessages, FullPipe, ReadyFault, HostGone, TwoChangesAtOnce, SlowConnection })
         {
             int before = fails;
             try { t(); } catch (Exception e) { fails++; Console.WriteLine("    " + e); }

@@ -24,7 +24,7 @@ jobs:
       - name: Get the source
         run: |
           git init -q .
-          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "${{ github.event.pull_request.head.sha || github.sha }}"
           git checkout -q FETCH_HEAD
       - name: Test the network code
         run: dotnet run --project tests/Net.Tests -c Release

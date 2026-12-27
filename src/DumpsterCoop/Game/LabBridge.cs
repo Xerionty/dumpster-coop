@@ -108,6 +108,16 @@ namespace DumpsterCoop.Game
                 case "save": SaveOrchestrator.AutoSave("lab"); return "slot " + SaveManager.ActiveSlot;
                 case "host": driver.Begin(true, Slow(TcpTransport.Host(int.Parse(a[1]))), a[2]); return "";
                 case "join": driver.Begin(false, Slow(TcpTransport.Join(int.Parse(a[1]))), a[2]); return "";
+                case "pipe": {
+                    // pipe on | pipe forget KB (like 1.3.0, with so much taken by a bigger world) | pipe off, for the next session | pipe: what went through
+                    if (a.Length > 1) { pipe = a[1]; load = a.Length > 2 ? F(a[2]) * 1024 : 0; return ""; }
+                    return narrow == null ? "off" : "refused " + narrow.Refused + " waiting " + narrow.Waiting + " total " + narrow.Total / 1024 + " KB biggest " + narrow.Biggest / 1024 + " KB kind " + narrow.BiggestKind;
+                }
+                case "photo": {
+                    // photo ad KB: makes the picture of this ad exactly that big
+                    var ad = JsonUtility.FromJson<DDS.SaveSystem.MarketListingSave>(driver.Sync.Market.Dump().Split('\n').First(x => x.Contains(a[1])).Split(new[] { " item " }, StringSplitOptions.None)[0]);
+                    using (var f = new FileStream(Path.Combine(DDS.Phone.PhotoLibrary.Dir, ad.photoFile), FileMode.Open)) { long was = f.Length; f.SetLength(int.Parse(a[2]) * 1024); return ad.photoFile + " " + was; }
+                }
                 case "lag": lag[0] = F(a[1]); lag[1] = F(a[2]); lag[2] = F(a[3]); SetLag(); return "delay " + N(lag[0]) + " ms, jitter " + N(lag[1]) + " ms, loss " + N(lag[2]) + ", lost so far " + (slow == null ? 0 : slow.Dropped);
                 case "mem": {
                     // mem | mem full (cleans up first, to tell garbage from what is kept) | mem types
@@ -132,6 +142,9 @@ namespace DumpsterCoop.Game
                 case "savehas": { SaveData d = SaveOrchestrator.Capture(); return "drops " + d.pocket.drops.Count + " totes " + (d.toteJson.Split(new[] { "\"rot\"" }, StringSplitOptions.None).Length - 1); }
                 case "buy": return Buy(a[1]);
                 case "quest": GorevKayit.Ekle(a[1], int.Parse(a[2])); return GorevKayit.Al(a[1]).ToString();
+                case "photogone": File.Delete(Path.Combine(DDS.Phone.PhotoLibrary.Dir, Path.GetFileName(a[1]))); return "";
+                case "notice": return Notice.Text;
+                case "fail": WorldSync.FailForTest = a.Length > 1 ? a[1] : ""; return "";
                 case "leave": driver.LeaveByChoice(); return "";
                 case "tp": GameWorld.Player.Teleport(new Vector3(F(a[1]), F(a[2]), F(a[3])), F(a[4]), F(a[5])); return "";
                 case "walk": GameWorld.Player.ExternalMove(new Vector3(F(a[1]), 0f, F(a[2]))); return "";
@@ -410,8 +423,16 @@ namespace DumpsterCoop.Game
         }
 
         private static readonly float[] lag = new float[3];
+        private static string pipe = "off";
+        private static float load;
+        private static NarrowTransport narrow;
         private static LaggyTransport slow;
-        private static ITransport Slow(ITransport t) { slow = new LaggyTransport(t, () => Time.realtimeSinceStartupAsDouble); SetLag(); return slow; }
+        private static ITransport Slow(ITransport t)
+        {
+            narrow = pipe == "off" ? null : new NarrowTransport(t, () => Time.realtimeSinceStartupAsDouble) { Forget = pipe == "forget", Load = load };
+            return Lag(narrow ?? t);
+        }
+        private static ITransport Lag(ITransport t) { slow = new LaggyTransport(t, () => Time.realtimeSinceStartupAsDouble); SetLag(); return slow; }
         private static void SetLag() { if (slow != null) { slow.Delay = lag[0]; slow.Jitter = lag[1]; slow.Loss = lag[2]; } }
 
         private string Stalls(string[] a)

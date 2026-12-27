@@ -74,13 +74,14 @@ namespace DumpsterCoop.Net
             while (Phase != Phase.Ended && net.TryNext(out var e))
             {
                 if (e.Kind == LinkEventKind.Connected) OnConnected(e.Link);
-                else if (e.Kind == LinkEventKind.Closed) OnClosed(e.Link);
+                else if (e.Kind == LinkEventKind.Closed) OnClosed(e.Link, e.Why);
                 else
                 {
                     try { using (var r = new BinaryReader(new MemoryStream(e.Data), Encoding.UTF8)) OnMessage(e.Link, r); }
                     catch (Exception x) when (x is IOException || x is InvalidDataException || x is ArgumentException || x is FormatException)
                     {
-                        Say("bad message on link " + e.Link + ": " + x.Message);
+                        Say("bad message on link " + e.Link + ": " + x);
+                        if (IsHost) net.Send(e.Link, Wire.Refuse("The host could not read a message from you: " + x.Message), true);
                         net.Close(e.Link);
                         OnClosed(e.Link);
                     }
@@ -113,9 +114,9 @@ namespace DumpsterCoop.Net
             net.Send(link, Wire.Hello(mod, game, name), true);
         }
 
-        private void OnClosed(int link)
+        private void OnClosed(int link, string why = null)
         {
-            if (!IsHost) { if (link == hostLink) End("The host closed the session."); return; }
+            if (!IsHost) { if (link == hostLink) End(string.IsNullOrEmpty(why) ? "The host closed the session." : why); return; }
             strangers.Remove(link);
             if (!guests.TryGetValue(link, out var g)) return;
             guests.Remove(link);
@@ -155,7 +156,8 @@ namespace DumpsterCoop.Net
                 if (!from.WorldSent || from.Ready) throw new InvalidDataException("unexpected ready");
                 from.Ready = true;
                 Say(from.Name + " is in the world");
-                PlayerReady?.Invoke(from.Id);
+                try { PlayerReady?.Invoke(from.Id); }
+                catch (Exception x) { Say("could not tell " + from.Name + " everything: " + x); } // Not the new player's fault: do not put them out.
             }
             else if (m == Msg.Pose)
             {
