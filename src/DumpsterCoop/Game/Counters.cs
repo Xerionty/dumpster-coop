@@ -85,6 +85,14 @@ namespace DumpsterCoop.Game
                 s.Counters.mine[name] = Time.unscaledTime;
                 return true;
             }
+
+            /// <summary>The shop notes the place of the car right after it opens the screen. On a guest's PC the screen opens later, when the host agrees.</summary>
+            private static void Postfix(MethodBase __originalMethod)
+            {
+                var car = DDS.Vehicles.VehicleEnterExit.Active;
+                if (Live != null && car != null && __originalMethod.DeclaringType == typeof(ElektronikAlimEkrani) && ElektronikAlimEkrani.IsOpen)
+                    ElektronikAlimEkrani.AracMerkezi = car.BodyTransform != null ? car.BodyTransform.position : car.transform.position;
+            }
         }
 
         /// <summary>What is on the list but no longer there, is not bought.</summary>
@@ -94,9 +102,9 @@ namespace DumpsterCoop.Game
             private static void Prefix(List<Item> ___kalemler, bool ___elektronik)
             {
                 if (Live == null || ___kalemler == null) return;
-                var car = DDS.Vehicles.VehicleEnterExit.Active;
-                List<Item> now = ___elektronik ? ElektronikAlimNoktasi.Topla()
-                    : car != null ? PawnAlimNoktasi.Topla(car.BodyTransform != null ? car.BodyTransform.position : car.transform.position, PawnAlimNoktasi.AracYaricap) : PawnAlimNoktasi.Topla();
+                Vector3? car = ElektronikAlimEkrani.AracMerkezi; // Selling from the car: what lies around the car counts.
+                List<Item> now = ___elektronik ? car.HasValue ? ElektronikAlimNoktasi.Topla(car.Value, ElektronikAlimNoktasi.AracYaricap) : ElektronikAlimNoktasi.Topla()
+                    : car.HasValue ? PawnAlimNoktasi.Topla(car.Value, PawnAlimNoktasi.AracYaricap) : PawnAlimNoktasi.Topla();
                 int gone = 0;
                 foreach (Item x in ___kalemler)
                 {

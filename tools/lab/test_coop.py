@@ -923,7 +923,56 @@ def t_town2():
     n = len(town(H)["car"]); check(all(flat((c[1], c[3]), place(H)) < 430 for c in town(H)["car"].values()) and 10 <= n <= 36, "a guest leaves: the host is back to its own traffic", n)
     cmd(H, "clock 14"); time.sleep(1); join(); to_town(4, 6); same_town("joining again, in the evening")
 
-ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_condition, t_card, t_quests, t_leave, t_town, t_town2, t_words]
+def t_sorting():
+    """The Q screen of 1.3.0: a guest sorts bags and boxes while the host's game tidies up around it."""
+    beside(); look = lambda r: [int(x) for x in re.search(r"hand (-?\d+) other (-?\d+) of (\d+) stock (\d+)", r).groups()]
+    c = cmd(G, "clothes"); check(c.strip() and "Golge" not in c and "none" not in c, "a friend wears clothes, not the shadow", c); print("    " + "\n    ".join(c.strip().split("\n")[:4]))
+    if look(cmd(H, "sort info"))[3] < 2: cmd(H, "totestock 5"); time.sleep(2)
+    p = status(H)["pos"].split(); cmd(H, "tp %s %s %s 0 0" % (float(p[0]) + 14, p[1], p[2])); time.sleep(3)
+    old = objects(H).count("| Bag |"); cmd(G, "bag 1"); time.sleep(0.6); cmd(G, "take GarbageBag"); time.sleep(1.2); check("items" in cmd(G, "hands"), "guest holds a bag", cmd(G, "hands"))
+    r = cmd(G, "sort open"); check("open True" in r, "guest sorts", r); time.sleep(0.6); stock = look(cmd(G, "sort info"))[3]; r = cmd(G, "sort new"); print("   ", r.strip().split("\n")[0])
+    if look(r)[3] == stock: check(stock == 0, "no box in stock, so none can be opened", r)
+    else:
+        time.sleep(4); r = cmd(G, "sort info"); check("| Tote |" in objects(H) and '"items":[]' in objects(H), "a new empty box stays while the guest sorts", (r, objects(H)[-400:])); check("1:" in cmd(H, "sort info"), "the host knows who sorts it", cmd(H, "sort info"))
+        n = look(r)[0]; r = cmd(G, "sort out"); time.sleep(1.5); a = look(cmd(G, "sort info")); check(sum(a[:2]) >= n, "nothing gets lost when things move", (n, a, r)); print("   ", a, r.split("says")[1].strip()[:80])
+        r = cmd(G, "sort in"); time.sleep(1)
+    cmd(G, "sort close"); time.sleep(3); o = same("closed: both see the same", objects); check(cmd(H, "sort info").count("1:") == 0, "and everything is free again", cmd(H, "sort info")); cmd(G, "drop"); time.sleep(2)
+    # A second player opens the same things.
+    p = status(G)["pos"].split(); cmd(H, "tp %s %s %s 0 0" % (float(p[0]) + 0.8, p[1], p[2])); time.sleep(0.5)
+    for w in (H, G): cmd(w, "bag 1"); time.sleep(0.4); cmd(w, "take GarbageBag"); time.sleep(1)
+    cmd(G, "bag 2"); time.sleep(1.2); cmd(H, "sort open"); cmd(G, "sort open"); time.sleep(1); x, y = cmd(H, "sort info"), cmd(G, "sort info"); print("   ", x.split("\n")[0][:90], "|", y.split("\n")[0][:90])
+    total = lambda: sum(len(re.findall(r'"name":"', l)) for l in objects(H).split("\n") if "| Bag |" in l); n = total(); r = cmd(G, "sort in"); time.sleep(1.5); check(total() == n, "both sort the same bag: nothing doubled or lost", (n, total(), r))
+    if look(y)[1] >= 0: check("Another player" in cmd(G, "sort info"), "the second one is told", cmd(G, "sort info"))
+    cmd(H, "sort in"); time.sleep(1); cmd(H, "sort close"); cmd(G, "sort close"); time.sleep(3); same("same afterwards", objects); check(total() == n, "still nothing doubled or lost", (n, total())); cmd(H, "drop"); cmd(G, "drop"); time.sleep(2); same("and put down", objects)
+
+def t_carsale():
+    """Selling electronics from the car (1.3.0): what lies around the car counts, also when a guest drives."""
+    to_hour(12); x, y, z = [float(v) for v in cmd(H, "counter carsale at").split()]; home = status(H)["pos"].split(); car = cmd(H, "cars").split("\n")[0].split(" driver")[0]
+    cmd(H, "tp %s %s %s 0 0" % (x + 4.6, y + 0.4, z)); cmd(G, "drive " + car); wait("guest drives", lambda: "driver 1" in cmd(H, "cars"), 10); cmd(G, "driveto %s %s %s" % (x, y + 0.8, z)); time.sleep(3)
+    print("   ", cmd(H, "counter carsale goods %s %s %s" % (x + 4.2, y + 0.5, z + 0.6)).strip()); time.sleep(2.5); m = money(H)[0]
+    cmd(G, "counter carsale sell"); until7("guest sells from the car", lambda: screen(G, "ElektronikAlimEkrani") == "True", 5); check("True" in cmd(G, "counter carsale place"), "the place of the car is known", cmd(G, "counter carsale place")); l = [v for v in cmd(G, "counter list ElektronikAlimEkrani").strip().split("\n") if v]; check(len(l) >= 3, "the bag next to the car is on the list", l); print("   ", l)
+    cmd(H, "take GarbageBag"); time.sleep(1.5); r = int(cmd(G, "counter sell ElektronikAlimEkrani")); time.sleep(1.5); rest = sum(sorted((int(v.rsplit(" ", 2)[1]) for v in l), reverse=True)[3:]); check(r == rest, "host took the bag: what is in it is not sold", (r, rest, m, money(H))); cmd(G, "counter close ElektronikAlimEkrani"); cmd(H, "drop"); time.sleep(2.5)
+    cmd(G, "counter carsale sell"); until7("again", lambda: screen(G, "ElektronikAlimEkrani") == "True", 5); l = [v for v in cmd(G, "counter list ElektronikAlimEkrani").strip().split("\n") if v]; want = sum(int(v.rsplit(" ", 2)[1]) for v in l); m = money(H)[0]
+    sold = lambda w: cmd(w, "quest satisAdet 0").strip(); earned = lambda w: cmd(w, "quest kazanc 0").strip(); n0, e0 = int(sold(H)), int(earned(H)); print("    quest is counting:", cmd(H, "market counting").strip())
+    r = int(cmd(G, "counter sell ElektronikAlimEkrani")); time.sleep(1); cmd(G, "counter close ElektronikAlimEkrani"); w = same("same wallet", money); check(r == want > 0 and w[0] in (m + r, m + r - RENT), "paid once for what was there", (r, want, m, w)); same("same objects", objects)
+    n = int(same("both count the same number of sales for the quest", sold, 15)); check(n in (n0, n0 + len(l)), "and each sale once", (n0, n, len(l))); e = int(same("and the same income", earned, 15)); check(e in (e0, e0 + r), "each dollar once", (e0, e, r)); cmd(G, "exit"); time.sleep(2); [cmd(v, "tp %s %s %s 0 0" % (float(home[0]) + i, home[1], home[2])) for i, v in enumerate((H, G))]; time.sleep(1.5)
+
+def t_winter():
+    """Snow, presents and selling from the car, all new in 1.3.0."""
+    beside(); f = lambda w: cmd(w, "snow").split(" days ")[1]; d = same("the same snowy days", f)
+    if "1" in d:
+        i = d.index("1"); h = float(status(H)["clock"].split()[1]); cmd(H, "clock %s" % (i * 24 - h + 13)); time.sleep(4); print("   ", cmd(H, "snow").strip(), "|", cmd(G, "snow").strip())
+        for k in range(3):
+            if float(cmd(H, "snow").split()[1]) > 0.4: break
+            cmd(H, "clock 3"); time.sleep(3)
+        a, b = [cmd(w, "snow").split() for w in (H, G)]; check(a[3] == b[3] and abs(float(a[1]) - float(b[1])) < 0.25, "the same weather and about as much snow", (a, b)); beside()
+        for _ in range(8): cmd(G, "walk 1 0"); time.sleep(0.4)
+        cmd(H, "cam friend 1.6 1.7 3.2"); time.sleep(0.5); cmd(H, "shot snow"); time.sleep(1); cmd(H, "cam off"); errors()
+    ids = [l for l in cmd(H, "ids").split("\n")[1:185]]; can = ids[60]; cmd(G, "can open " + can); wait("guest digs", lambda: "digging True" in cmd(G, "can info " + can), 10); time.sleep(1.5); cmd(G, "gift put"); time.sleep(2); cmd(G, "shot gift")
+    wait("the present is open", lambda: "busy False" in cmd(G, "gift info"), 25); cmd(G, "closedig"); time.sleep(2.5); f = lambda w: re.sub(r"cooldown \S+", "", cmd(w, "can info " + can)); s = same("a guest opens a present: the dumpster is the same for both", f)
+    cmd(H, "can open " + can); time.sleep(2.5); check("True" in cmd(H, "can info " + can), "and the host can dig there after that", cmd(H, "can info " + can)); cmd(H, "closedig"); time.sleep(1.5); same("same after closing", f)
+
+ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_sorting, t_carsale, t_winter, t_condition, t_card, t_quests, t_leave, t_town, t_town2, t_words]
 EXTRA = {"lobby": t_lobby, "four2": t_four2, "lag": t_lag, "lag2": t_lag2, "lag3": t_lag3, "lag4": t_lag4, "lag5": t_lag5, "lag6": t_lag6, "lag7": t_lag7, "lag8": t_lag8, "lag9": t_lag9, "lag10": t_lag10, "lag11": t_lag11, "lag12": t_lag12, "lag13": t_lag13, "lag14": t_lag14, "lag15": t_lag15, "lag16": t_lag16, "lag17": t_lag17, "lag18": t_lag18, "four": t_four}  # Only when named. lobby needs Steam, which then shows Spacewar and counts playtime.
 if __name__ == "__main__":
     pick = sys.argv[1:]

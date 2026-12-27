@@ -13,10 +13,10 @@ namespace DumpsterCoop
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "hypervize.dumpstercoop";
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
         // Assembly-CSharp.dll of the game version below. See docs/NOTES.md.
-        private const string MadeFor = "1.2.8";
-        private const string KnownGame = "98e6ef95c474d029bc6f9682c790e994981aae40531d8f8bcfe3ae429cacaf3b";
+        private const string MadeFor = "1.3.0";
+        private const string KnownGame = "a433be2746b05374b50154a3125401069612bd4b67ac9363df046d2ab90e9e77";
 
         internal static ManualLogSource Out;
         internal static string GameHash = "";
