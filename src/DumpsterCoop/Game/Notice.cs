@@ -10,19 +10,20 @@ namespace DumpsterCoop.Game
     {
         internal static string Text = "";
         private GUIStyle style;
-        private float shown;
+        private float shown, until;
         private bool saved;
 
-        internal static void Show(string text)
+        internal static void Show(string text, float seconds = 0f)
         {
             Text = text;
             var go = new GameObject("DumpsterCoopNotice") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
-            go.AddComponent<Notice>();
+            go.AddComponent<Notice>().until = seconds > 0f ? Time.unscaledTime + seconds : float.MaxValue;
         }
 
         private void OnGUI()
         {
+            if (Time.unscaledTime > until) { Destroy(gameObject); return; }
             if (SceneManager.GetActiveScene().name != "MainMenu") return;
             if (style == null) style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true, normal = { textColor = Color.white } };
             style.fontSize = Mathf.Max(14, Screen.height / 45);

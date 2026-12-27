@@ -19,6 +19,7 @@ namespace DumpsterCoop.Game
             public int Link;
             public CSteamID Id;
             public Chunks.Joiner Reliable = new Chunks.Joiner();
+            public Outbox Out;
             public float CloseAt = -1f;
         }
 
@@ -41,7 +42,11 @@ namespace DumpsterCoop.Game
             this.host = host;
             this.lobby = lobby;
             onRequest = Callback<SteamNetworkingMessagesSessionRequest_t>.Create(Request);
-            onFailed = Callback<SteamNetworkingMessagesSessionFailed_t>.Create(f => Gone(f.m_info.m_identityRemote.GetSteamID()));
+            onFailed = Callback<SteamNetworkingMessagesSessionFailed_t>.Create(f =>
+            {
+                Plugin.Out.LogWarning("Steam lost the connection: " + f.m_info.m_eState + ", reason " + f.m_info.m_eEndReason + " " + f.m_info.m_szEndDebug);
+                Gone(f.m_info.m_identityRemote.GetSteamID(), "The Steam connection was lost (" + f.m_info.m_eEndReason + ").");
+            });
             onMember = Callback<LobbyChatUpdate_t>.Create(u =>
             {
                 if (u.m_ulSteamIDLobby != lobby.m_SteamID) return;
@@ -71,18 +76,19 @@ namespace DumpsterCoop.Game
         private Peer Connect(CSteamID id)
         {
             var p = new Peer { Link = ++nextLink, Id = id };
+            p.Out = new Outbox(part => Hand(p, part, true));
             peers[id.m_SteamID] = p;
             events.Enqueue(new LinkEvent { Kind = LinkEventKind.Connected, Link = p.Link });
             return p;
         }
 
-        private void Gone(CSteamID id)
+        private void Gone(CSteamID id, string why = null)
         {
             if (!peers.TryGetValue(id.m_SteamID, out Peer p)) return;
             peers.Remove(id.m_SteamID);
             var who = Identity(id);
             SteamNetworkingMessages.CloseSessionWithUser(ref who);
-            events.Enqueue(new LinkEvent { Kind = LinkEventKind.Closed, Link = p.Link });
+            events.Enqueue(new LinkEvent { Kind = LinkEventKind.Closed, Link = p.Link, Why = why });
         }
 
         private static SteamNetworkingIdentity Identity(CSteamID id)
@@ -111,7 +117,7 @@ namespace DumpsterCoop.Game
                         byte[] whole = p.Reliable.Add(data);
                         if (whole != null) events.Enqueue(new LinkEvent { Kind = LinkEventKind.Data, Link = p.Link, Data = whole });
                     }
-                    catch (System.IO.InvalidDataException) { blocked.Add(from.m_SteamID); Gone(from); }
+                    catch (System.IO.InvalidDataException x) { Plugin.Out.LogWarning("bad data from a player: " + x.Message); blocked.Add(from.m_SteamID); Gone(from); }
                 }
         }
 
@@ -122,6 +128,7 @@ namespace DumpsterCoop.Game
             if (events.Count == 0)
             {
                 Receive();
+                foreach (Peer p in peers.Values) p.Out.Flush();
                 Peer late = null;
                 foreach (Peer p in peers.Values) if (p.CloseAt >= 0f && Time.unscaledTime > p.CloseAt) late = p;
                 if (late != null) Gone(late.Id);
@@ -136,21 +143,26 @@ namespace DumpsterCoop.Game
             foreach (Peer p in peers.Values)
             {
                 if (p.Link != link) continue;
-                var who = Identity(p.Id);
                 // A split message must arrive completely and in order.
-                bool safe = reliable || message.Length > 1000;
-                foreach (byte[] part in safe ? Chunks.Split(message) : new[] { Chunks.Alone(message) })
-                {
-                    GCHandle pin = GCHandle.Alloc(part, GCHandleType.Pinned);
-                    try
-                    {
-                        EResult r = SteamNetworkingMessages.SendMessageToUser(ref who, pin.AddrOfPinnedObject(), (uint)part.Length, safe ? Reliable : Unreliable, Channel);
-                        if (r != EResult.k_EResultOK && safe) Plugin.Out.LogWarning("Steam could not send: " + r);
-                    }
-                    finally { pin.Free(); }
-                }
+                if (reliable || message.Length > 1000) foreach (byte[] part in Chunks.Split(message)) p.Out.Add(part);
+                else Hand(p, Chunks.Alone(message), false);
                 return;
             }
+        }
+
+        private static SendResult Hand(Peer p, byte[] part, bool safe)
+        {
+            var who = Identity(p.Id);
+            GCHandle pin = GCHandle.Alloc(part, GCHandleType.Pinned);
+            try
+            {
+                EResult r = SteamNetworkingMessages.SendMessageToUser(ref who, pin.AddrOfPinnedObject(), (uint)part.Length, safe ? Reliable : Unreliable, Channel);
+                if (r == EResult.k_EResultOK) return SendResult.Sent;
+                if (r == EResult.k_EResultLimitExceeded) return SendResult.Full;
+                if (safe) Plugin.Out.LogWarning("Steam could not send: " + r);
+                return SendResult.Failed;
+            }
+            finally { pin.Free(); }
         }
 
         public void Close(int link)

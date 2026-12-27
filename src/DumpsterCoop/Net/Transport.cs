@@ -15,6 +15,8 @@ namespace DumpsterCoop.Net
         public LinkEventKind Kind;
         public int Link;
         public byte[] Data;
+        /// <summary>For Closed: why, if known.</summary>
+        public string Why;
     }
 
     /// <summary>Moves whole messages between players. Events are read on the caller's thread.</summary>

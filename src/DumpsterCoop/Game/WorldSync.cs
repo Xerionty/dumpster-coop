@@ -112,29 +112,47 @@ namespace DumpsterCoop.Game
                 Money.Start();
             }
             RememberPlaces();
-            Claims.Tick();
-            Cans.Tick();
-            Auction.Tick();
-            Objects.Tick();
-            Vehicles.Tick();
-            Market.Tick();
-            Containers.Tick();
-            Sorting.Tick();
-            Stall.Tick();
-            Neighbours.Tick();
-            Doors.Tick();
-            Channel.Tick();
-            Counters.Tick();
-            Riding.Tick();
-            Seats.Tick();
-            Rest.Tick();
-            Town.Tick();
-            Sections.Tick();
+            Try("Claims", () => Claims.Tick());
+            Try("Cans", () => Cans.Tick());
+            Try("Auction", () => Auction.Tick());
+            Try("Objects", () => Objects.Tick());
+            Try("Vehicles", () => Vehicles.Tick());
+            Try("Market", () => Market.Tick());
+            Try("Containers", () => Containers.Tick());
+            Try("Sorting", () => Sorting.Tick());
+            Try("Stall", () => Stall.Tick());
+            Try("Neighbours", () => Neighbours.Tick());
+            Try("Doors", () => Doors.Tick());
+            Try("Channel", () => Channel.Tick());
+            Try("Counters", () => Counters.Tick());
+            Try("Riding", () => Riding.Tick());
+            Try("Seats", () => Seats.Tick());
+            Try("Rest", () => Rest.Tick());
+            Try("Town", () => Town.Tick());
+            Try("Sections", () => Sections.Tick());
             if (IsHost && Time.unscaledTime >= nextClock)
             {
                 nextClock = Time.unscaledTime + 1f;
                 TimeOfDay t = TimeOfDay.Instance;
                 if (t != null) Session.SendGame((byte)Kind.Clock, w => { w.Write(t.Day); w.Write(t.CurrentHour); });
+            }
+        }
+
+        /// <summary>Lab only: this part goes wrong every time.</summary>
+        internal static string FailForTest = "";
+        private static readonly HashSet<string> failed = new HashSet<string>();
+
+        /// <summary>
+        /// One part that goes wrong, for example on something odd in someone's world, must not end the session for everyone.
+        /// The rest goes on. The log gets each problem once.
+        /// </summary>
+        private static void Try(string part, Action what)
+        {
+            try { if (part == FailForTest) throw new ArgumentException("a test fault in " + part); what(); }
+            catch (Exception e)
+            {
+                string where = part + ": " + e.GetType().Name + " " + new System.Diagnostics.StackTrace(e, false).GetFrame(0)?.GetMethod()?.Name;
+                if (failed.Add(where)) Plugin.Out.LogError("part of co-op failed, the rest goes on. " + part + ": " + e);
             }
         }
 
@@ -153,36 +171,36 @@ namespace DumpsterCoop.Game
 
         private void OnReady(int id)
         {
-            Money.SendState();
-            Cans.SendChangedTo(id);
-            Sections.SendAllTo(id);
-            OfficeJobs.SendTo(id);
-            Auction.SendTo(id);
-            Objects.SendAllTo(id);
-            Vehicles.SendAllTo(id);
-            Market.SendTo(id);
-            Neighbours.SendTo(id);
-            Doors.SendTo(id);
-            Channel.SendTo(id);
-            Seats.SendTo(id);
-            Rest.SendTo(id);
-            Stall.SendTo(id);
-            Weighing.SendTo(id);
-            QuestCard.SendTo(id);
-            Town.SendTo(id);
+            Try("Money", () => Money.SendState());
+            Try("Cans", () => Cans.SendChangedTo(id));
+            Try("Sections", () => Sections.SendAllTo(id));
+            Try("OfficeJobs", () => OfficeJobs.SendTo(id));
+            Try("Auction", () => Auction.SendTo(id));
+            Try("Objects", () => Objects.SendAllTo(id));
+            Try("Vehicles", () => Vehicles.SendAllTo(id));
+            Try("Market", () => Market.SendTo(id));
+            Try("Neighbours", () => Neighbours.SendTo(id));
+            Try("Doors", () => Doors.SendTo(id));
+            Try("Channel", () => Channel.SendTo(id));
+            Try("Seats", () => Seats.SendTo(id));
+            Try("Rest", () => Rest.SendTo(id));
+            Try("Stall", () => Stall.SendTo(id));
+            Try("Weighing", () => Weighing.SendTo(id));
+            Try("QuestCard", () => QuestCard.SendTo(id));
+            Try("Town", () => Town.SendTo(id));
         }
 
         private void OnLeft(int id)
         {
-            Claims.PlayerLeft(id);
-            Sorting.PlayerLeft(id);
-            Money.PlayerLeft(id);
-            Objects.PlayerLeft(id);
-            Vehicles.PlayerLeft(id);
-            Stall.PlayerLeft(id);
-            Channel.PlayerLeft(id);
-            Seats.PlayerLeft(id);
-            Rest.PlayerLeft(id);
+            Try("Claims", () => Claims.PlayerLeft(id));
+            Try("Sorting", () => Sorting.PlayerLeft(id));
+            Try("Money", () => Money.PlayerLeft(id));
+            Try("Objects", () => Objects.PlayerLeft(id));
+            Try("Vehicles", () => Vehicles.PlayerLeft(id));
+            Try("Stall", () => Stall.PlayerLeft(id));
+            Try("Channel", () => Channel.PlayerLeft(id));
+            Try("Seats", () => Seats.PlayerLeft(id));
+            Try("Rest", () => Rest.PlayerLeft(id));
         }
 
         private void OnMessage(int from, byte kind, BinaryReader r)

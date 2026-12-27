@@ -8,6 +8,7 @@ H, G = "host", "guest"
 used = [H, G]
 RENT = 10  # The motel room of an earlier test is paid at midnight, which can fall inside any test.
 results = []
+expected = []  # Errors that a test causes on purpose.
 
 def check(ok, what, info=""):
     results.append((bool(ok), what)); print(("  PASS " if ok else "  FAIL ") + what + ("" if ok else "   <- " + str(info)), flush=True)
@@ -433,6 +434,36 @@ def t_market():
     # Joining late.
     a = cmd(H, "market ad %s 4000" % k).strip(); check(len(a) == 32, "it can be offered again", a); join(); s = same("a player who joins has the ads", ads); k = next(l.rsplit(" item ", 1)[1] for l in s.split("\n") if '"id":"%s"' % a in l).strip(); check(k + " | Heavy" in objects(G), "linked to the item", k); same("and the photo", lambda w: cmd(w, "market photo " + a), 15); cmd(G, "market cancel " + a); time.sleep(1); same("cancelled for both", ads); same("same objects", objects)
 
+def t_pipe():
+    """Steam takes 512 KB at a time and refuses the rest. In 1.3.0 what was refused was lost, and a joining player was put out."""
+    expected.extend(["a test fault in", "bad message on link", "bad part"])
+    def try_join():
+        cmd(H, "leave"); cmd(G, "leave"); wait("guest at the main menu", lambda: status(G, 5)["scene"] == "MainMenu", 40)
+        cmd(H, "host %d Boss" % PORT); cmd(G, "join %d Friend" % PORT); wait("guest in the world, or put out", lambda: "in the world" in newlog(), 120)
+    log = os.path.join(LAB, H, "BepInEx", "LogOutput.log"); start = [0]
+    def newlog(): return open(log, encoding="utf-8", errors="replace").read()[start[0]:]
+    def mark(): start[0] = len(open(log, encoding="utf-8", errors="replace").read())
+    cmd(H, "market unlock"); beside(); k = new_heavy(H); a = cmd(H, "market ad %s 4000" % k).strip(); check(len(a) == 32, "an ad", a); time.sleep(5)
+    for w in (H, G): cmd(w, "pipe on")
+    join(); time.sleep(5); print("    this world:", cmd(H, "pipe").strip())
+    # A picture whose first parts do not fit, while the last part does: the guest gets the end of it as if it were a message.
+    b = new_heavy(H); a2 = cmd(H, "market ad %s 4000" % b).strip(); cmd(G, "leave"); time.sleep(1); f, was = cmd(H, "photo %s 788" % a2).split(); print("    picture", f, "normally %d KB" % (int(was) / 1024))
+    for w in (H, G): cmd(w, "pipe forget 300")
+    for w in (H, G): cmd(w, "photogone " + f) if w == G else None
+    mark(); try_join(); time.sleep(8); s = status(G); print("    as in 1.3.0:", s["session"], s["scene"], "|", cmd(H, "pipe").strip()); check("Playing" not in s["session"], "without the fix the guest is put out, as testers reported", s["session"]); print("    the guest reads:", cmd(G, "notice").strip())
+    check("Co-op stopped" in cmd(G, "notice"), "and is told so in the main menu", cmd(G, "notice"))
+    for w in (H, G): cmd(w, "pipe on")
+    cmd(G, "leave"); cmd(H, "photo %s 6000" % a2); cmd(G, "photogone " + f); mark(); join(); time.sleep(4); now = cmd(H, "pipe").strip(); print("    with the fix:", now); check("refused 0" not in now, "more than fits at once", now)
+    same("money while it is still busy", money, 60); wait("everything is sent", lambda: "waiting 0" in cmd(H, "pipe"), 90); check("Playing" in status(G)["session"], "the guest stays", status(G)["session"])
+    same("same objects", objects, 20); same("same ads", ads); same("the big picture arrived", lambda w: cmd(w, "market photo " + a2), 30); same("same shared data", lambda w: cmd(w, "sections"), 15)
+    for w in (H, G): cmd(w, "pipe off")
+    # One part that goes wrong while telling a new player everything.
+    for part in ("Vehicles", "Sorting"):
+        cmd(H, "fail " + part); join(); time.sleep(5); check("Playing" in status(G)["session"] and "Playing" in status(H)["session"], "an error in %s does not end the session" % part, status(G)["session"]); same("the rest is shared", objects, 15)
+        cmd(H, "fail"); time.sleep(1)
+    for x in (a, a2): cmd(H, "market cancel " + x)
+    join(); same("all fine afterwards", objects, 15)
+
 def t_market2():
     """Ads for small items out of a tote, which are packed first."""
     cmd(H, "market unlock"); beside(); cmd(G, "tote new"); time.sleep(1.5); a = [cmd(G, "market small 21").strip() for _ in range(3)]; check(all(len(x) == 32 for x in a), "guest offers three items from the tote in hand", a); same("both have the ads", ads)
@@ -840,7 +871,7 @@ def t_merging():
 def errors():
     for w in used:
         t = open(os.path.join(LAB, w, "Player.log"), encoding="utf-8", errors="replace").read() + open(os.path.join(LAB, w, "BepInEx", "LogOutput.log"), encoding="utf-8", errors="replace").read()
-        bad = [l[:300] for l in t.split("\n") if "DOTWEEN" not in l and not l.startswith("  at ") and re.search(r"Exception|\[Error|could not (create|apply)|Yükleme adımı başarısız", l)]
+        bad = [l[:300] for l in t.split("\n") if "DOTWEEN" not in l and not l.startswith("  at ") and re.search(r"Exception|\[Error|could not (create|apply)|Yükleme adımı başarısız", l) and not any(x in l for x in expected)]
         check(not bad, w + " log has no errors", "\n".join(dict.fromkeys(bad)))
 
 def town(w):
@@ -972,10 +1003,11 @@ def t_winter():
     wait("the present is open", lambda: "busy False" in cmd(G, "gift info"), 25); cmd(G, "closedig"); time.sleep(2.5); f = lambda w: re.sub(r"cooldown \S+", "", cmd(w, "can info " + can)); s = same("a guest opens a present: the dumpster is the same for both", f)
     cmd(H, "can open " + can); time.sleep(2.5); check("True" in cmd(H, "can info " + can), "and the host can dig there after that", cmd(H, "can info " + can)); cmd(H, "closedig"); time.sleep(1.5); same("same after closing", f)
 
-ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_sorting, t_carsale, t_winter, t_condition, t_card, t_quests, t_leave, t_town, t_town2, t_words]
+ALL = [t_wallet, t_clock, t_items, t_hands, t_dumpster, t_ownership, t_vehicles, t_scale, t_truck, t_tote, t_hostonly, t_menu, t_saves, t_pockets, t_held, t_buying, t_jobs, t_jobs2, t_market, t_market2, t_pipe, t_auction, t_auction2, t_stall, t_stall2, t_neighbours, t_doors, t_doors2, t_seat, t_stream, t_counters, t_storage, t_people, t_shops, t_tables, t_sleep, t_merging, t_ride, t_sorting, t_carsale, t_winter, t_condition, t_card, t_quests, t_leave, t_town, t_town2, t_words]
 EXTRA = {"lobby": t_lobby, "four2": t_four2, "lag": t_lag, "lag2": t_lag2, "lag3": t_lag3, "lag4": t_lag4, "lag5": t_lag5, "lag6": t_lag6, "lag7": t_lag7, "lag8": t_lag8, "lag9": t_lag9, "lag10": t_lag10, "lag11": t_lag11, "lag12": t_lag12, "lag13": t_lag13, "lag14": t_lag14, "lag15": t_lag15, "lag16": t_lag16, "lag17": t_lag17, "lag18": t_lag18, "four": t_four}  # Only when named. lobby needs Steam, which then shows Spacewar and counts playtime.
 if __name__ == "__main__":
     pick = sys.argv[1:]
+    known = [t.__name__[2:] for t in ALL] + list(EXTRA) + ["lobby"]; assert all(x in known for x in pick), "unknown group in " + str(pick)
     if "lobby" in pick: open(os.path.join(LAB, H, "coop-lab.steam"), "w").close()
     elif os.path.exists(os.path.join(LAB, H, "coop-lab.steam")): os.remove(os.path.join(LAB, H, "coop-lab.steam"))
     start_world(); check(status(H)["steam"] == str("lobby" in pick), "Steam is only used for the lobby test", status(H)["steam"]); join()

@@ -79,6 +79,7 @@ namespace DumpsterCoop.Game
         {
             Leave();
             Say(why);
+            if (GuestWorld.Active && why != "You left the session.") Game.Notice.Show("Co-op stopped: " + why, 60f);
             if (GuestWorld.Active && GameWorld.InGame) GameSession.QuitToMenu();
         }
 
