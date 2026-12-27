@@ -150,6 +150,18 @@ namespace DumpsterCoop.Game
             }
         }
 
+        public int Backlog(int link)
+        {
+            foreach (Peer p in peers.Values)
+            {
+                if (p.Link != link) continue;
+                var who = Identity(p.Id);
+                SteamNetworkingMessages.GetSessionConnectionInfo(ref who, out _, out SteamNetConnectionRealTimeStatus_t now);
+                return p.Out.Bytes + now.m_cbPendingReliable + now.m_cbSentUnackedReliable;
+            }
+            return 0;
+        }
+
         private static SendResult Hand(Peer p, byte[] part, bool safe)
         {
             var who = Identity(p.Id);

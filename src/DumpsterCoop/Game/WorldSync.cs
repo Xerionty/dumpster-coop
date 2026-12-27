@@ -198,6 +198,7 @@ namespace DumpsterCoop.Game
             Try("Objects", () => Objects.PlayerLeft(id));
             Try("Vehicles", () => Vehicles.PlayerLeft(id));
             Try("Stall", () => Stall.PlayerLeft(id));
+            Try("Market", () => Market.PlayerLeft(id));
             Try("Channel", () => Channel.PlayerLeft(id));
             Try("Seats", () => Seats.PlayerLeft(id));
             Try("Rest", () => Rest.PlayerLeft(id));

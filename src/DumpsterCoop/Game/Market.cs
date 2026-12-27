@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using DDS.Phone;
 using DDS.SaveSystem;
+using DumpsterCoop.Net;
 using HarmonyLib;
 using UnityEngine;
 using Listing = DDS.Phone.MarketplaceManager.Listing;
@@ -25,6 +26,8 @@ namespace DumpsterCoop.Game
         private readonly WorldSync sync;
         private readonly Dictionary<string, MarketListingSave> known = new Dictionary<string, MarketListingSave>(); // As the host last had it.
         private readonly HashSet<string> asked = new HashSet<string>();
+        private readonly PieceSender sending = new PieceSender();
+        private readonly PieceReceiver arriving = new PieceReceiver();
         private float next, nextPhoto;
         private bool started, open;
 
@@ -83,6 +86,18 @@ namespace DumpsterCoop.Game
             if (!sync.IsHost) PazarKucuk.BekleyeniDene();
             if (Time.unscaledTime >= next) { next = Time.unscaledTime + 0.15f; Check(); }
             if (Time.unscaledTime >= nextPhoto) { nextPhoto = Time.unscaledTime + 2f; AskForPhoto(); }
+            sending.Tick(sync.Session.Backlog, (to, p) =>
+            {
+                Action<BinaryWriter> body = w => { w.Write((byte)Op.Photo); w.Write(p.Name); w.Write(p.Total); w.Write(p.At); w.Write(p.Data.Length); w.Write(p.Data); };
+                if (sync.IsHost) sync.Session.SendGameTo(to, (byte)Kind.Market, body); else sync.Session.SendGame((byte)Kind.Market, body);
+            });
+        }
+
+        internal int PhotosWaiting => sending.Waiting;
+
+        internal void PlayerLeft(int id)
+        {
+            sending.Forget(id); arriving.Forget(id);
         }
 
         private void Check()
@@ -236,18 +251,20 @@ namespace DumpsterCoop.Game
             if (string.IsNullOrEmpty(file) || !PhotoName.IsMatch(file) || All.Find(x => x.photoFile == file) == null || !File.Exists(PathOf(file))) return;
             byte[] data = File.ReadAllBytes(PathOf(file));
             if (data.Length == 0 || data.Length > MaxPhoto) return;
-            Action<BinaryWriter> body = w => { w.Write((byte)Op.Photo); w.Write(file); w.Write(data.Length); w.Write(data); };
-            if (only >= 0) sync.Session.SendGameTo(only, (byte)Kind.Market, body); else sync.Session.SendGame((byte)Kind.Market, body, except);
+            if (!sync.IsHost) sending.Add(0, file, data);
+            else if (only >= 0) sending.Add(only, file, data);
+            else foreach (int id in sync.Session.ReadyGuests()) if (id != except) sending.Add(id, file, data);
         }
 
         private void OnPhoto(int from, BinaryReader r)
         {
             string file = r.ReadString();
-            int n = r.ReadInt32();
-            if (!PhotoName.IsMatch(file) || n <= 8 || n > MaxPhoto) return;
-            byte[] data = r.ReadBytes(n);
+            int total = r.ReadInt32(), at = r.ReadInt32(), n = r.ReadInt32();
+            if (!PhotoName.IsMatch(file) || n <= 0 || n > PieceSender.Size) return;
+            byte[] data = arriving.Add(from, new Piece { Name = file, Total = total, At = at, Data = r.ReadBytes(n) }, MaxPhoto);
+            if (data == null) return;
             // Only a real PNG that belongs to an ad, and never over an existing file.
-            if (data.Length != n || data[0] != 0x89 || data[1] != 'P' || data[2] != 'N' || data[3] != 'G') return;
+            if (data.Length <= 8 || data[0] != 0x89 || data[1] != 'P' || data[2] != 'N' || data[3] != 'G') return;
             if (All.Find(x => x.photoFile == file) == null || File.Exists(PathOf(file))) return;
             Directory.CreateDirectory(PhotoLibrary.Dir);
             File.WriteAllBytes(PathOf(file), data);

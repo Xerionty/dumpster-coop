@@ -15,6 +15,7 @@ namespace DumpsterCoop.Net
         private readonly Func<byte[], SendResult> send;
 
         public int Waiting => waiting.Count;
+        public int Bytes { get { int n = 0; foreach (byte[] p in waiting) n += p.Length; return n; } }
         public Outbox(Func<byte[], SendResult> send) { this.send = send; }
 
         public void Add(byte[] part) { waiting.Enqueue(part); Flush(); }
