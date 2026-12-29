@@ -190,7 +190,7 @@ namespace DumpsterCoop.Game
                     return JsonUtility.ToJson(new WorldItemSave { name = g.displayName, condition = (int)g.Condition, value = g.CurrentValue });
                 case Type.Bag:
                     var b = (GarbageBag)c;
-                    return JsonUtility.ToJson(new WorldBagSave { color = b.ColorIndex, items = b.CaptureItems() });
+                    return JsonUtility.ToJson(new WorldBagSave { color = b.ColorIndex, items = b.CaptureItems(), elle = b.Elle });
                 case Type.Tote: return JsonUtility.ToJson(((WorldTote)c).data);
                 case Type.Pocket: return JsonUtility.ToJson(Pocket.SaveOf(((PocketDrop)c).item));
                 default:
@@ -205,6 +205,7 @@ namespace DumpsterCoop.Game
                     {
                         key = r == null ? Auction.KeyOf(h) : r.templateKey, sg1 = h.SaglamlikKayit, tamirBitis = h.TamirBitis, ekspertizBitis = h.EkspertizBitis,
                         kilitBitis = h.KilitBitis, kasaIci = h.KasaIci ?? "", ob = h.OyuncuBirakti, ug = h.Unutulan, kolRed = h.KoleksiyoncuRedGun,
+                        belge = h.EkspertizBelgesi, ilanId = h.IlanId ?? "",
                         extra = box == null ? "" : JsonUtility.ToJson(box.data), kutuAdi = box == null ? "" : box.ad ?? ""
                     });
             }
@@ -495,7 +496,7 @@ namespace DumpsterCoop.Game
 
         internal bool CanTake(string key, int who) => byKey.TryGetValue(key, out Obj o) && o.C != null && (o.Holder == -1 || o.Holder == who) && !Merging.Has(o.C.gameObject) && !sync.Sorting.Taken(key, who);
 
-        internal void LookForTotes() { if (open) Scan(Type.Tote); }
+        internal void LookForTotes() { if (open) { Scan(Type.Tote); Scan(Type.Bag); } }
 
         /// <summary>Host: bags and boxes that the tidying has to leave alone.</summary>
         internal IEnumerable<Component> InUseByOthers()
@@ -588,7 +589,7 @@ namespace DumpsterCoop.Game
                 case Type.Bag:
                     var b = JsonUtility.FromJson<WorldBagSave>(s.body);
                     GarbageBag bag = BagSystem.Instance == null ? null : BagSystem.Instance.SpawnBagForRestore(b.color, s.pos, s.rot);
-                    if (bag != null) { bag.ApplyItems(b.items); bag.GetComponent<BagVisual>()?.Refresh(); }
+                    if (bag != null) { bag.ApplyItems(b.items); bag.Elle = b.elle; bag.GetComponent<BagVisual>()?.Refresh(); }
                     return bag;
                 case Type.Tote: return ToteHold.SpawnGround(JsonUtility.FromJson<ToteData>(s.body), s.pos, s.rot);
                 case Type.Heavy:
@@ -634,6 +635,7 @@ namespace DumpsterCoop.Game
             i.SaglamlikKayit = h.sg1; i.TamirBitis = h.tamirBitis; i.EkspertizBitis = h.ekspertizBitis; i.KilitBitis = h.kilitBitis;
             Counters.LockWhileAppraised(i);
             i.KasaIci = h.kasaIci; i.OyuncuBirakti = h.ob; i.Unutulan = h.ug; i.KoleksiyoncuRedGun = h.kolRed;
+            i.EkspertizBelgesi = h.belge; i.IlanId = h.ilanId ?? "";
             var box = i.GetComponent<ToteBox>();
             if (box == null) return;
             if (!string.IsNullOrEmpty(h.kutuAdi)) box.ad = h.kutuAdi;
@@ -645,11 +647,17 @@ namespace DumpsterCoop.Game
             switch (o.Type)
             {
                 case Type.Bag:
-                    ((GarbageBag)o.C).ApplyItems(JsonUtility.FromJson<WorldBagSave>(body).items);
+                    var bag = JsonUtility.FromJson<WorldBagSave>(body);
+                    ((GarbageBag)o.C).ApplyItems(bag.items);
+                    ((GarbageBag)o.C).Elle = bag.elle; // Opened empty by a player: the tidying leaves it.
                     o.C.GetComponent<BagVisual>()?.Refresh();
                     break;
                 case Type.Tote:
-                    ((WorldTote)o.C).data = JsonUtility.FromJson<ToteData>(body);
+                    var tote = JsonUtility.FromJson<ToteData>(body);
+                    ToteData old = ((WorldTote)o.C).data;
+                    // The game does not save this: a box that something was taken from does not count as full.
+                    if (old != null) tote.alinmis = tote.items.Count < old.items.Count ? tote.items.Count : old.alinmis;
+                    ((WorldTote)o.C).data = tote;
                     ((WorldTote)o.C).RebuildContents();
                     break;
                 case Type.Pocket: ((PocketDrop)o.C).item = Pocket.FromSave(JsonUtility.FromJson<PocketItemSave>(body)); break;
@@ -667,6 +675,7 @@ namespace DumpsterCoop.Game
                 go.GetComponent<VehicleCargo>()?.Detach();
                 if (go.transform.parent != null) go.transform.SetParent(null, true);
                 o.Hidden = true;
+                if (o.C is GarbageBag held) held.SokakSaat = 0f; // Picked up: not left in the street since then.
                 go.SetActive(false);
                 return;
             }

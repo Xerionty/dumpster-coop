@@ -224,9 +224,21 @@ namespace DumpsterCoop.Game
                     if (a[1] == "in") All(B(), A());
                     if (a[1] == "next") t.Method("SagDegistir", 1).GetValue();
                     if (a[1] == "new") t.Method("BosKutuAc").GetValue();
+                    if (a[1] == "newbag") t.Method("BosPosetAc").GetValue();
                     if (a[1] == "close") t.Method("Kapat").GetValue();
                     return "open " + KapDuzenleEkrani.IsOpen + " hand " + Count(A()) + " other " + Count(B()) + " of " + t.Field("kaplar").GetValue<System.Collections.IList>().Count + " stock " + ToteSystem.Stock + " says " + t.Field("uyariMetni").GetValue() + "\n" + driver.Sync.Sorting.Dump();
                 }
+                case "street": {
+                    // street on|off: the setting since game 1.3.1 | street KEY: how long this bag lies in the street | street age KEY hours
+                    if (a[1] == "on" || a[1] == "off") { OynanisAyar.PosetTopla = a[1] == "on"; return ""; }
+                    var bag = (GarbageBag)driver.Sync.Objects.Find(a[a.Length > 3 ? 2 : 1]);
+                    if (bag == null) return "gone";
+                    if (a.Length > 3) bag.SokakSaat = Mathf.Max(0.01f, TamirAtolyesi.Simdi - F(a[3]));
+                    return N(bag.SokakSaat) + " in the street " + SokakPosetTemizligi.Sokakta(bag) + " now " + N(TamirAtolyesi.Simdi);
+                }
+                case "paper": { var h = (HeavyItem)driver.Sync.Objects.Find(a[1]); if (a.Length > 2) h.EkspertizBelgesi = a[2] == "1"; return h.Belgeli + " ad " + (h.IlanId ?? ""); }
+                case "putaway": if (BagSystem.EldeBos) BagSystem.Instance.CantayaKoy(); else if (ToteHold.EldeBos) ToteHold.Instance.CantayaKoy(); else return "nothing empty in hand"; return "bags " + BagSystem.Instance.Stock + " totes " + ToteSystem.Stock;
+                case "stocks": return "bags " + BagSystem.Instance.Stock + " totes " + ToteSystem.Stock;
                 case "clothes": return driver.Avatars.DumpClothes();
                 case "snow": { TimeOfDay d = TimeOfDay.Instance; string days = ""; for (int i = 0; i < 12; i++) days += HavaDurumu.KarGunu(d.Day + i) ? "1" : "0"; return "lies " + N(HavaDurumu.KarBirikim) + " now " + HavaDurumu.Simdi + " days " + days; }
                 case "gift": {
@@ -356,6 +368,8 @@ namespace DumpsterCoop.Game
                             var g = UnityEngine.Object.FindFirstObjectByType<SurguluKapi>(); if (g == null) return "none";
                             Vector3 p = HarmonyLib.Traverse.Create(g).Field("alanMerkez").GetValue<Vector3>(); return N(p.x) + " " + N(p.y) + " " + N(p.z) + " " + g.IsOpen;
                         }
+                        case "buy": { bool ok = OyuncuDeposu.Instance.SatinAl(out string why); return ok + " " + why; }
+                        case "depot": { var o = OyuncuDeposu.Instance; return "owned " + o.Owned + " bought " + o.SatinAlindi + " until " + o.KiraBitisGun; }
                         case "rent": { bool ok = OyuncuDeposu.Instance.KiraOde(out string why); return ok + " " + why; }
                     }
                     return doors.Dump();

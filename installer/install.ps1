@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 $AppId     = "3875750"
 $Exe       = "DDS.exe"
-$KnownGame = "a433be2746b05374b50154a3125401069612bd4b67ac9363df046d2ab90e9e77"   # Assembly-CSharp.dll of 1.3.0
+$KnownGame = "805870ebf33fdbffe82dfdefbdde484cf3d7d4faaa4fe77ca8dddb4ef2a57232"   # Assembly-CSharp.dll of 1.3.2
 $LoaderSha = "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755"   # BepInEx_win_x64_5.4.23.6.zip
 $Here      = $PSScriptRoot
 $Root      = Split-Path -Parent $Here
@@ -100,8 +100,8 @@ foreach ($f in $Plugin, $Loader) { if (-not (Test-Path -LiteralPath $f)) { Fail 
 if ((Sha $Loader) -ne $LoaderSha) { Fail "The mod loader file is damaged. Download the zip again." }
 $managed = Join-Path (Join-Path (Join-Path $game "DDS_Data") "Managed") "Assembly-CSharp.dll"
 if ((Sha $managed) -ne $KnownGame) {
-    Say "This mod version was made for game version 1.3.0, and yours is different." "Yellow"
-    Say "It will be installed, but co-op stays off until there is a matching mod version." "Yellow"
+    Say "This mod version was made for game version 1.3.2, and yours is different." "Yellow"
+    Say "It will be installed. The game asks you in the main menu whether you want to try co-op anyway." "Yellow"
 }
 
 if (Test-Path -LiteralPath $core) { Say "A mod loader is already installed. Using it." }

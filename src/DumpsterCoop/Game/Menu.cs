@@ -62,7 +62,7 @@ namespace DumpsterCoop.Game
             window = new GUIStyle(GUI.skin.box) { padding = new RectOffset(18, 18, 14, 14) };
             window.normal.background = dark;
             title = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
-            text = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
+            text = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true };
             button = new GUIStyle(GUI.skin.button) { fontSize = 15, fixedHeight = 34 };
         }
 
@@ -77,6 +77,7 @@ namespace DumpsterCoop.Game
             rect.y = (Screen.height / scale - rect.height) / 2f;
             GUILayout.BeginArea(rect, window);
             GUILayout.Label("Dumpster Co-op " + Plugin.Version, title);
+            if (OtherGame.Risky) GUILayout.Label("<color=#FF6055><b>NOT TESTED with game " + UnityEngine.Application.version + ". The host's world can break. A copy of your saves was made.</b></color>", text);
             Session s = driver.Session;
             bool on = s != null && s.Phase != Phase.Ended;
             if (!on)

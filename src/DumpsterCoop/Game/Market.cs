@@ -195,6 +195,7 @@ namespace DumpsterCoop.Game
                 l = new Listing();
                 foreach (FieldInfo f in Fields) Set(l, f, s);
                 l.esyaRef = sync.Objects.Find(key) as HeavyItem;
+                if (l.esyaRef != null) l.esyaRef.IlanId = l.id;
                 All.Insert(0, l);
             }
             else if (l == null) { sync.Session.SendGameTo(from, (byte)Kind.Market, w => { w.Write((byte)Op.Gone); w.Write(s.id); }); return; }
@@ -219,6 +220,7 @@ namespace DumpsterCoop.Game
             if (l == null) { l = new Listing(); All.Insert(Mathf.Clamp(place, 0, All.Count), l); }
             foreach (FieldInfo f in Fields) Set(l, f, s);
             if (l.esyaRef == null && key != "") l.esyaRef = sync.Objects.Find(key) as HeavyItem;
+            if (l.esyaRef != null) l.esyaRef.IlanId = l.id;
             known[l.id] = Take(l);
             Manager.Degisti();
             if (before < 0) return;
