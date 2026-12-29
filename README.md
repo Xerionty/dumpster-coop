@@ -30,7 +30,7 @@ Play [Dumpster Diving Simulator](https://store.steampowered.com/app/3875750/Dump
 2. Host: load your world, press **F8**, choose *Open my world to friends*, then *Invite friends*.
 3. Friends: start the game and accept the invite.
 
-Everyone needs the same version of the game (1.3.0) and of the mod. Only the host's game is saved. Your saves are in `%USERPROFILE%\AppData\LocalLow\Big Play Pera\DDS\Saves_AS`: copy the slot files to another folder as a backup. `uninstall.bat` removes the mod; your saves stay.
+Everyone needs the same version of the game (1.3.2) and of the mod. Only the host's game is saved. Your saves are in `%USERPROFILE%\AppData\LocalLow\Big Play Pera\DDS\Saves_AS`: copy the slot files to another folder as a backup. `uninstall.bat` removes the mod; your saves stay.
 
 ## Updates
 
@@ -40,7 +40,7 @@ For this it asks GitHub at the start of the game for the newest version number. 
 
 ## Good to know
 
-- After a game update co-op switches itself off until there is a new version of the mod. The game itself keeps working
+- After a game update the mod gives a big warning in the main menu. You can leave co-op off until there is a new version of the mod, or copy your saves and try it anyway. The game itself keeps working
 - A truck or van has room for three in view. A fourth friend rides along, but is not shown
 - Windows. Linux and Steam Deck are not supported yet
 - Unofficial fan project, not made or supported by the makers of the game. No game files are included

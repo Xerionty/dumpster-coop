@@ -585,6 +585,19 @@ namespace DumpsterCoop.Game
 
     internal static class GuestLimits
     {
+        /// <summary>The nightly round takes a bag only when nobody is near it. The game knows just one player.</summary>
+        [HarmonyPatch(typeof(SokakPosetTemizligi), "Goruyor")]
+        private static class StreetBagPatch
+        {
+            private static void Postfix(GarbageBag b, ref bool __result)
+            {
+                WorldSync s = WorldSync.Current;
+                if (__result || s == null || !s.Live || !s.IsHost) return;
+                __result = s.Objects.Reserved(b.gameObject);
+                foreach (int id in s.Session.ReadyGuests()) if (s.LastPlace(id, out Vector3 at) && (at - b.transform.position).sqrMagnitude < 900f) __result = true;
+            }
+        }
+
         /// <summary>A guest's sleep rests the guest, but does not move the shared clock.</summary>
         [HarmonyPatch(typeof(TimeOfDay), nameof(TimeOfDay.AdvanceHours))]
         private static class SleepPatch
@@ -606,7 +619,8 @@ namespace DumpsterCoop.Game
                     // The host decides when a quest is done and pays its reward once. What guests do still counts, through the shared record.
                     typeof(GorevYoneticisi), typeof(IlkGorev), typeof(IkinciGorev), typeof(UcuncuGorev), typeof(DorduncuGorev),
                     typeof(BesinciGorev), typeof(AltinciGorev), typeof(YedinciGorev), typeof(SekizinciGorev),
-                    typeof(OtoBirlestir), typeof(ToteToparla), typeof(AcikEsyaHirsizligi), typeof(DDS.Phone.StorageAuction) // Theft of things left outside too.
+                    typeof(OtoBirlestir), typeof(ToteToparla), typeof(AcikEsyaHirsizligi), typeof(DDS.Phone.StorageAuction), // Theft of things left outside too.
+                    typeof(SokakPosetTemizligi) // Bags left in the street, if the host has that on.
                     // Merging and tidying of nearby bags: the host does it for everyone.
                 })
                     yield return AccessTools.DeclaredMethod(t, "Update");

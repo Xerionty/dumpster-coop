@@ -125,8 +125,13 @@ namespace DumpsterCoop.Game
         [HarmonyPatch(typeof(KapDuzenleEkrani), "Ac")]
         private static class OpenPatch { private static void Postfix() { WorldSync s = Live; if (s != null && KapDuzenleEkrani.IsOpen) s.Sorting.Look(); } }
 
-        [HarmonyPatch(typeof(KapDuzenleEkrani), "BosKutuAc")]
-        private static class NewBoxPatch { private static void Postfix() { WorldSync s = Live; if (s == null) return; s.Objects.LookForTotes(); s.Sorting.Look(); } }
+        /// <summary>The two buttons that open an empty box or bag.</summary>
+        [HarmonyPatch]
+        private static class NewBoxPatch
+        {
+            private static IEnumerable<System.Reflection.MethodBase> TargetMethods() { foreach (string n in new[] { "BosKutuAc", "BosPosetAc" }) yield return AccessTools.Method(typeof(KapDuzenleEkrani), n); }
+            private static void Postfix() { WorldSync s = Live; if (s == null) return; s.Objects.LookForTotes(); s.Sorting.Look(); }
+        }
 
         [HarmonyPatch(typeof(KapDuzenleEkrani), "TasiVeri")]
         private static class MovePatch

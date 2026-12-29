@@ -71,7 +71,7 @@ namespace DumpsterCoop.Game
             Add("kanca", true, d => d.trashHookOwned = TrashHook.CaptureOwned(), "trashHookOwned");
             Add("barkod okuyucu", true, d => d.barcodeScannerOwned = BarcodeScanner.CaptureOwned(), "barcodeScannerOwned");
             Add("levye", true, d => d.crowbarOwned = Crowbar.CaptureOwned(), "crowbarOwned");
-            Add("oyuncu deposu", true, d => { d.depotOwned = OyuncuDeposu.CaptureOwned(); d.depotRentEnd = OyuncuDeposu.CaptureRentEnd(); }, "depotOwned", "depotRentEnd");
+            Add("oyuncu deposu", true, d => { d.depotOwned = OyuncuDeposu.CaptureOwned(); d.depotRentEnd = OyuncuDeposu.CaptureRentEnd(); d.depotBought = OyuncuDeposu.CaptureBought(); }, "depotOwned", "depotRentEnd", "depotBought");
             Add("satilik evler", true, d => d.housesOwned = SatilikEv.Capture(), "housesOwned");
             Add("borc", true, d => d.borrowedMoney = BorrowedMoney.Capture(), "borrowedMoney");
             Add("kredi", true, d => d.loan = LoanSystem.Capture(), "loan");
